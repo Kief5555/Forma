@@ -123,6 +123,8 @@ mac_resources='D10000000000000000000005'
 mac_frameworks='D10000000000000000000006'
 mac_configs='D10000000000000000000007'
 shared_group='D10000000000000000000008'
+mac_icon_ref='D60000000000000000000013'
+mac_icon_build='D60000000000000000000014'
 shared_names=['ScanModels','LiDARQualitySettings','LiDARQualityControls','MeshPlanarDenoiser','SavedScanRefinement','PhotogrammetryQualityOptions','GaussianTrainingPreset','RGBDDataset','COLMAPDatasetExporter','MeshExporter','ScanStore','MeshContinuity',
               'PhotometricHarmonizer','LiDARTextureBaker','TextureAtlasBuilder','TextureChartBuilder','LiDARProcessingPipeline',
               'ProcessingControl','CooperativeFileIO','PendingScanRecovery','HybridTransfer','ImportedMeshBatching','LocalAITextureEnhancer','TextureAssetInventory',
@@ -141,7 +143,7 @@ for index,name in enumerate(shared_names):
     }.get(name, f'Forma/Core/{name}.swift')
     add(ref,'PBXFileReference',f'lastKnownFileType = sourcecode.swift; path = {source_path}; sourceTree = SOURCE_ROOT;')
     add(build,'PBXBuildFile',f'fileRef = {ref};')
-add(shared_group,'PBXGroup',f'children = ({", ".join(shared_refs)}); name = "Shared Modules"; sourceTree = "<group>";')
+add(shared_group,'PBXGroup',f'children = ({", ".join(shared_refs)}, {mac_icon_ref}); name = "Shared Modules"; sourceTree = "<group>";')
 add(mac_group,'PBXFileSystemSynchronizedRootGroup','path = Mac; sourceTree = "<group>";')
 add(mac_product,'PBXFileReference','explicitFileType = wrapper.application; includeInIndex = 0; path = FormaDesktop.app; sourceTree = BUILT_PRODUCTS_DIR;')
 mac_render_ref='D60000000000000000000001'
@@ -167,9 +169,11 @@ add(mac_worker_licenses,'PBXFileReference','lastKnownFileType = folder; path = b
 add(mac_worker_licenses_build,'PBXBuildFile',f'fileRef = {mac_worker_licenses};')
 add(mac_worker_manifest,'PBXFileReference','lastKnownFileType = text.json; path = build/GaussianDesktopWorker/worker-artifacts.json; sourceTree = SOURCE_ROOT;')
 add(mac_worker_manifest_build,'PBXBuildFile',f'fileRef = {mac_worker_manifest};')
+add(mac_icon_ref,'PBXFileReference','lastKnownFileType = folder.iconcomposer.icon; path = Forma/Resources/AppIcon.icon; sourceTree = SOURCE_ROOT;')
+add(mac_icon_build,'PBXBuildFile',f'fileRef = {mac_icon_ref};')
 add(mac_worker_verify,'PBXShellScriptBuildPhase','buildActionMask = 2147483647; files = (); inputPaths = (); outputPaths = (); alwaysOutOfDate = 1; name = "Verify Gaussian worker"; shellPath = /bin/sh; shellScript = "python3 \\"$SRCROOT/Tools/verify_gaussian_worker.py\\" --output \\"$SRCROOT/build/GaussianDesktopWorker\\""; runOnlyForDeploymentPostprocessing = 0;')
 add(mac_sources,'PBXSourcesBuildPhase',f'buildActionMask = 2147483647; files = ({", ".join(shared_builds)}, {mac_render_build}); runOnlyForDeploymentPostprocessing = 0;')
-add(mac_resources,'PBXResourcesBuildPhase',f'buildActionMask = 2147483647; files = ({mac_worker_shader_build}, {mac_worker_licenses_build}, {mac_worker_manifest_build}); runOnlyForDeploymentPostprocessing = 0;')
+add(mac_resources,'PBXResourcesBuildPhase',f'buildActionMask = 2147483647; files = ({mac_worker_shader_build}, {mac_worker_licenses_build}, {mac_worker_manifest_build}, {mac_icon_build}); runOnlyForDeploymentPostprocessing = 0;')
 add(mac_frameworks,'PBXFrameworksBuildPhase','buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;')
 add(mac_target,'PBXNativeTarget',f'buildConfigurationList = {mac_configs}; buildPhases = ({mac_worker_verify}, {mac_sources}, {mac_frameworks}, {mac_resources}, {mac_worker_embed}); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = ({mac_group}); name = FormaDesktop; productName = FormaDesktop; productReference = {mac_product}; productType = "com.apple.product-type.application";')
 mac_config_ids=[]
@@ -180,6 +184,7 @@ for index,conf in enumerate(['Debug','Release']):
               'ARCHS':'"$(ARCHS_STANDARD)"','SWIFT_VERSION':'5.0','GENERATE_INFOPLIST_FILE':'YES',
               'INFOPLIST_FILE':'Config/FormaDesktop-Info.plist','CODE_SIGN_STYLE':'Automatic','CODE_SIGN_IDENTITY':'"-"',
               'ENABLE_APP_SANDBOX':'NO','CURRENT_PROJECT_VERSION':'22','MARKETING_VERSION':'0.9.5',
+              'ASSETCATALOG_COMPILER_APPICON_NAME':'AppIcon',
               'INFOPLIST_KEY_CFBundleDisplayName':'"Forma Desktop"','INFOPLIST_KEY_LSApplicationCategoryType':'"public.app-category.graphics-design"',
               'LD_RUNPATH_SEARCH_PATHS':'"$(inherited) @executable_path/../Frameworks"'}
     add(key,'XCBuildConfiguration',f'buildSettings = {{ {" ".join(f"{k} = {v};" for k,v in settings.items())} }}; name = {conf};')
