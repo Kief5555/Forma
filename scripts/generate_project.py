@@ -127,14 +127,18 @@ shared_names=['ScanModels','LiDARQualitySettings','LiDARQualityControls','MeshPl
               'PhotometricHarmonizer','LiDARTextureBaker','TextureAtlasBuilder','TextureChartBuilder','LiDARProcessingPipeline',
               'ProcessingControl','CooperativeFileIO','PendingScanRecovery','HybridTransfer','ImportedMeshBatching','LocalAITextureEnhancer','TextureAssetInventory',
               'LocalAIModelRestoration','USDZTextureRestorationAdapter','StoredUSDZArchive',
-              'GaussianMetalRenderer','GaussianAsset','GaussianDepthOrder','ViewerPerformance','GaussianViewpoint']
+              'GaussianMetalRenderer','GaussianAsset','GaussianDepthOrder','ViewerPerformance','GaussianViewpoint',
+              'ExportStream','MeshInterchange','GLBExporter','DepthCloudExporter','FloorPlanExport','ScanExport','ScanExportView']
 shared_refs=[]
 shared_builds=[]
 for index,name in enumerate(shared_names):
     ref=f'D2{index:022d}'
     build=f'D3{index:022d}'
     shared_refs.append(ref);shared_builds.append(build)
-    source_path = f'Forma/Presentation/Components/{name}.swift' if name == 'LiDARQualityControls' else f'Forma/Core/{name}.swift'
+    source_path = {
+        'LiDARQualityControls': 'Forma/Presentation/Components/LiDARQualityControls.swift',
+        'ScanExportView': 'Forma/Features/ScanExportView.swift',
+    }.get(name, f'Forma/Core/{name}.swift')
     add(ref,'PBXFileReference',f'lastKnownFileType = sourcecode.swift; path = {source_path}; sourceTree = SOURCE_ROOT;')
     add(build,'PBXBuildFile',f'fileRef = {ref};')
 add(shared_group,'PBXGroup',f'children = ({", ".join(shared_refs)}); name = "Shared Modules"; sourceTree = "<group>";')

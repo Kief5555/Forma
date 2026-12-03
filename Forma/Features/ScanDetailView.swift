@@ -7,6 +7,7 @@ struct ScanDetailView: View {
     var scan: ScanRecord
     @State private var wireframe = false
     @State private var showingShare = false
+    @State private var showingExporter = false
     @State private var confirmDelete = false
     @State private var integrity: String?
     @State private var verifying = false
@@ -49,7 +50,7 @@ struct ScanDetailView: View {
                                 ProgressView(value: refinement.progress).tint(FormaStyle.accent)
                                 Text(refinement.status).font(.caption).foregroundStyle(FormaStyle.cream)
                             }.padding(30)
-                        } else if !isDetailVisible || expandedPreview || localAI || training {
+                        } else if !isDetailVisible || expandedPreview || localAI || training || showingExporter {
                             // NavigationStack retains ancestor screens. Drop their
                             // renderers too, so a descendant can train without
                             // retaining an earlier model's textures in memory.
@@ -258,6 +259,15 @@ struct ScanDetailView: View {
             .toolbarVisibility(.hidden, for: .tabBar)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showingExporter = true
+                    } label: {
+                        Label("Export Scan", systemImage: "square.and.arrow.up")
+                    }
+                    .disabled(refinement.isRunning)
+                    .accessibilityIdentifier("openScanExporter")
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button(role: .destructive) { confirmDelete = true } label: {
                             Label("Delete Capture", systemImage: "trash")
@@ -268,6 +278,9 @@ struct ScanDetailView: View {
                     }
                     .accessibilityIdentifier("scanActions")
                 }
+            }
+            .sheet(isPresented: $showingExporter) {
+                ScanExportView(source: ScanExportSource(scan: scan, store: store))
             }
             .sheet(isPresented: $showingShare) { ActivitySheet(items: store.files(for: scan)) }
             .sheet(isPresented: $localAI, onDismiss: {

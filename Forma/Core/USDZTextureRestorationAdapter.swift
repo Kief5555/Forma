@@ -113,7 +113,7 @@ enum USDZTextureRestorationAdapter {
         return Mapping(triangles: result, vertexCount: vertexCount, triangleCount: triangleCount, materialCount: materialCount)
     }
 
-    private static func textureEntry(material: MDLMaterial, archiveURL: URL, allowed: Set<String>) throws -> String {
+    static func textureEntry(material: MDLMaterial, archiveURL: URL, allowed: Set<String>) throws -> String {
         var candidates = Set<String>()
         for property in material.properties(with: .baseColor) {
             if let transform = property.textureSamplerValue?.transform, transform.matrix != matrix_identity_float4x4 {

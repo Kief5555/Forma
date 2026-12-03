@@ -87,6 +87,19 @@ struct StoredUSDZArchive {
         try assertSourceUnchanged()
     }
 
+    /// Stream a single validated entry without unpacking the rest of the model.
+    func streamFile(named name: String, body: (Data) throws -> Void) throws {
+        guard let entry = entries.first(where: { $0.name == name && !$0.isDirectory }) else {
+            throw ArchiveError.invalidReplacement
+        }
+        try assertSourceUnchanged()
+        let input = try FileHandle(forReadingFrom: url)
+        defer { try? input.close() }
+        let crc = try Self.stream(input, offset: entry.offset, bytes: entry.size, body: body)
+        guard crc == entry.crc else { throw ArchiveError.checksumMismatch(name) }
+        try assertSourceUnchanged()
+    }
+
     /// Publishes a fresh private directory only after every member passes CRC.
     @discardableResult
     func extract(toPrivateDirectory destination: URL, progress: (Progress) -> Void = { _ in }) throws -> [String: URL] {

@@ -36,7 +36,7 @@ Forma turns your surroundings into 3D assets you can keep. It brings LiDAR space
 | ✨ **Gaussian 3D** | Trains Gaussian Splatting scenes from saved photos and cameras with a native Metal engine (adapted from [msplat](https://github.com/frs0n/msplat-ios)). Pick resolution and iterations, resume from checkpoints. |
 | 🔁 **Hybrid iPhone ⇄ Mac** | Sends capture sources over your local network to **Forma Desktop** for heavier processing — no server in between. |
 | 🧠 **Local AI texture restoration** | Optional Core ML (Real‑ESRGAN) texture enhancement, on device. |
-| 📦 **Export** | OBJ, PLY, STL or USDZ depending on the capture type. Originals are never overwritten — reprocessed results are saved as separate copies. |
+| 📦 **Export** | Textured GLB, OBJ, USDZ, binary STL and PLY, measured XYZ points, floor plans, and native Gaussian files. Available formats depend on the scan. |
 | ⏸️ **Built for long jobs** | Pause, resume and automatic checkpoints; progress in a Live Activity / Dynamic Island. |
 
 ## Workflow
@@ -46,7 +46,7 @@ flowchart LR
     A[📱 Capture<br/>LiDAR · photos · RoomPlan] --> B[⚙️ Process on device<br/>mesh fusion · texture baking]
     A -. local network .-> M[💻 Forma Desktop<br/>photogrammetry · Gaussian]
     B --> C[✨ Gaussian 3D<br/>Metal training]
-    B --> D[📦 Export<br/>OBJ · PLY · STL · USDZ]
+    B --> D[📦 Export<br/>GLB · OBJ · STL · PLY · USDZ]
     M --> D
     C --> D
 ```
@@ -54,7 +54,19 @@ flowchart LR
 1. **Capture** — LiDAR mode for spaces (initial mesh + posed photos), Object Capture for items, RoomPlan for floor plans.
 2. **Process** — the engine optimizes photos and fuses geometry conservatively. Optional planar denoising only touches regions that pass strict checks, preserving edges. No fake detail is added by subdivision.
 3. **Explore** — rotate, zoom, switch between texture and geometry, inspect estimated measurements.
-4. **Export** — take your model anywhere.
+4. **Export** — open the share button on a saved scan, choose a format, and share or save the file.
+
+## Export formats
+
+| Use | Formats |
+| --- | --- |
+| Send a textured model to a 3D editor or web viewer | **GLB** embeds geometry and JPEG or PNG color textures. Textured OBJ packages retain the original OBJ, MTL, and image files in a ZIP. **USDZ** shares the native Apple model when available. |
+| Print or inspect a surface | **Binary STL** defaults to millimeters and Z-up. **Binary mesh PLY** includes vertices and triangle indices. Both offer units and up-axis controls. Inspect the mesh for openings before printing. |
+| Work with measured depth | **XYZ** exports calibrated depth samples when the capture has saved depth maps. Choose sampling density, units, and up axis. |
+| Share a floor plan on iPhone or iPad | **PDF**, layered **DXF** in meters, and **CSV** describe detected straight surfaces. The original **SVG** is also available when the scan includes one. |
+| Move a Gaussian model or its sources | Share the saved **Gaussian PLY**, **SPLAT**, or **SPZ** when present. The **RGB-D Sources ZIP** includes saved photos, depth, and calibration. |
+
+Exports are prepared on demand. Forma keeps the original scan and its source files in the library.
 
 ## Install
 

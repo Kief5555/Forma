@@ -81,6 +81,33 @@ final class FormaUITests: XCTestCase {
         XCTAssertFalse(app.buttons["demoScan"].exists)
     }
 
+    func testSampleCanPrepareAndShareGLBFromExportPicker() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["FORMA_UI_TESTING"] = "1"
+        app.launch()
+        XCTAssertTrue(app.buttons["startCapture"].waitForExistence(timeout: 10))
+        let sample = app.buttons["exploreDemo"]
+        for _ in 0..<4 where !sample.isHittable { app.swipeUp() }
+        sample.tap()
+        let export = app.buttons["openScanExporter"]
+        XCTAssertTrue(export.waitForExistence(timeout: 15))
+        export.tap()
+        XCTAssertTrue(app.navigationBars["Export Scan"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["exportFormat"].exists || app.staticTexts["GLB"].exists)
+        app.buttons["prepareExport"].tap()
+        XCTAssertTrue(app.buttons["sharePreparedExport"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["preparedExportFilename"].label.hasSuffix(".glb"))
+
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Forma-export-ready"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+
+        app.buttons["sharePreparedExport"].tap()
+        let save = app.descendants(matching: .any).matching(identifier: "Save to Files").firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 8))
+    }
+
     func testSimulatorExplainsUnavailableCaptureWithoutSavingFakeData() throws {
         let app = XCUIApplication()
         app.launchEnvironment["FORMA_UI_TESTING"] = "1"

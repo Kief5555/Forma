@@ -12,6 +12,7 @@ struct DesktopContentView: View {
     @State private var localAI: DesktopJob?
     @State private var gaussian: DesktopJob?
     @State private var geometryRefinement: DesktopJob?
+    @State private var exporting: DesktopJob?
     var body: some View {
         NavigationSplitView {
             VStack(alignment: .leading, spacing: 12) {
@@ -91,7 +92,7 @@ struct DesktopContentView: View {
                             }.frame(width: 240)
                             Toggle("Diagnostics", isOn: $showsDiagnostics).toggleStyle(.checkbox)
                         }
-                        if localAI == nil && photogrammetry == nil && gaussian == nil && geometryRefinement == nil {
+                        if localAI == nil && photogrammetry == nil && gaussian == nil && geometryRefinement == nil && exporting == nil {
                             if let splat = store.library.gaussianURL(for: record) {
                                 DesktopGaussianViewer(modelURL: splat, captureDatasetURL: URL(fileURLWithPath: job.sourcePath).appendingPathComponent("dataset"),
                                                       targetFPS: fps, showsDiagnostics: showsDiagnostics)
@@ -110,7 +111,9 @@ struct DesktopContentView: View {
                             .font(.caption).foregroundStyle(.secondary)
                         HStack {
                             Button("Show exports in Finder") { NSWorkspace.shared.open(store.library.directory(for: record)) }
-                            ShareLink(item: record.gaussianModelFile != nil || record.modelFile?.hasSuffix(".usdz") == true ? model : store.library.directory(for: record).appendingPathComponent("modelo-texturizado.zip")) { Label("Export native model", systemImage: "square.and.arrow.up") }
+                            Button { exporting = job } label: {
+                                Label("Export Scan…", systemImage: "square.and.arrow.up")
+                            }
                         }
                     } else {
                         ContentUnavailableView("Preserved sources", systemImage: "cube", description: Text("The model will appear at the end of the processing. You can check the progress or pending jobs in the queue."))
@@ -118,6 +121,14 @@ struct DesktopContentView: View {
                     }
                 }.padding(24)
             } else { ContentUnavailableView("Your Mac processes, your iPhone captures", systemImage: "iphone.and.arrow.right.inward", description: Text("Receive a scan from your iPhone or import a Forma RGB-D folder.")) }
+        }
+        .sheet(item: $exporting) { job in
+            if let record = store.record(job) {
+                let original = URL(fileURLWithPath: job.sourcePath).appendingPathComponent("dataset", isDirectory: true)
+                let available = FileManager.default.fileExists(atPath: original.appendingPathComponent(RGBDDatasetManifest.filename).path)
+                let dataset = store.library.datasetURL(for: record) ?? (available ? original : nil)
+                ScanExportView(source: ScanExportSource(scan: record, store: store.library, datasetOverride: dataset))
+            }
         }
         .sheet(item: $photogrammetry) { job in DesktopPhotogrammetryView(controller: store.photogrammetryController(for: job)) }
         .sheet(item: $localAI) { job in
