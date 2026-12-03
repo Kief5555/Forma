@@ -13,7 +13,7 @@ struct LiDARQualitySettings: Codable, Equatable, Sendable {
 
     func validate() throws {
         guard planarToleranceMeters.isFinite, planarToleranceMeters > 0 else {
-            throw RGBDDatasetError.invalid("La tolerancia de paredes debe ser una distancia positiva en metros.")
+            throw RGBDDatasetError.invalid("The tolerance of walls should be a positive distance in meters.")
         }
     }
 

@@ -35,7 +35,7 @@ struct GaussianPreview: UIViewRepresentable {
         private var previousPan = CGPoint.zero
         func attach(_ view: MTKView,url: URL) {
             let label = UILabel()
-            label.text = "Cargando Gaussian 3D…"
+            label.text = "Loading Gaussian 3D…"
             label.textColor = .white
             label.backgroundColor = UIColor.black.withAlphaComponent(0.65)
             label.font = .preferredFont(forTextStyle: .caption1)
@@ -56,10 +56,10 @@ struct GaussianPreview: UIViewRepresentable {
                 return button
             }
             let previous = button("‹", #selector(previousView))
-            let captured = button("Capturada", #selector(capturedView))
+            let captured = button("Captured View", #selector(capturedView))
             let overview = button("General", #selector(overview))
             let next = button("›", #selector(nextView))
-            previous.accessibilityLabel = "Vista capturada anterior"; next.accessibilityLabel = "Vista capturada siguiente"
+            previous.accessibilityLabel = "Previous Captured View"; next.accessibilityLabel = "Next view"
             let controls = UIStackView(arrangedSubviews: [previous, captured, overview, next])
             controls.spacing = 6; controls.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(controls)

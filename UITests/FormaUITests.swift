@@ -22,38 +22,34 @@ final class FormaUITests: XCTestCase {
         app.launchEnvironment["FORMA_UI_TESTING"] = "1"
         app.launch()
         XCTAssertTrue(app.buttons["startCapture"].waitForExistence(timeout: 10))
-        app.buttons["tab-2"].tap()
-        XCTAssertTrue(app.staticTexts["Diagnóstico de capacidades".uppercased()].waitForExistence(timeout: 5))
-        app.buttons["tab-1"].tap()
-        XCTAssertTrue(app.staticTexts["Cada detalle\nempieza contigo."].waitForExistence(timeout: 5))
-        app.buttons["tab-0"].tap()
-        // The library can grow with capture modes and recoverable training sessions.
-        // Bring its saved-model rows above the fixed bottom navigation before tapping.
-        app.scrollViews.firstMatch.swipeUp()
-        if app.buttons["demoScan"].exists { app.buttons["demoScan"].tap() }
-        else {
-            app.swipeUp()
-            app.buttons["exploreDemo"].tap()
-        }
-        XCTAssertTrue(app.buttons["detailBack"].waitForExistence(timeout: 15))
+        app.tabBars.buttons["Device"].tap()
+        XCTAssertTrue(app.staticTexts["Device Capabilities"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Guide"].tap()
+        XCTAssertTrue(app.staticTexts["Get a Better Scan"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Library"].tap()
+        let sample = app.buttons["exploreDemo"]
+        for _ in 0..<4 where !sample.isHittable { app.swipeUp() }
+        XCTAssertTrue(sample.isHittable)
+        sample.tap()
+        XCTAssertTrue(app.navigationBars["Scan Details"].waitForExistence(timeout: 15))
         app.buttons["expandModel"].tap()
         XCTAssertTrue(app.buttons["studioClose"].waitForExistence(timeout: 8))
         app.buttons["studioPerformance"].tap()
         XCTAssertTrue(app.otherElements["studioPerformanceHUD"].waitForExistence(timeout: 5))
         app.buttons["studioAntialiasing"].tap()
-        app.buttons["Fluido · sin suavizado"].tap()
-        XCTAssertTrue(app.buttons["studioAntialiasing"].label.contains("Fluido"))
+        app.buttons["Smooth · No Antialiasing"].tap()
+        XCTAssertTrue(app.buttons["studioAntialiasing"].label.contains("Smooth"))
         app.buttons["studioAntialiasing"].tap()
-        app.buttons["Nítido · 4×"].tap()
+        app.buttons["Sharp · 4×"].tap()
         app.buttons["studioPerformance"].tap()
         app.buttons["studioAppearance_wireframe"].tap()
         app.buttons["studioAppearance_solid"].tap()
         app.buttons["studioRecenter"].tap()
         app.buttons["studioViewpoint"].tap()
-        app.buttons["Frontal"].tap()
+        app.buttons["Front"].tap()
         app.buttons["studioMeasure"].tap()
         XCTAssertTrue(app.segmentedControls["studioMeasurementMode"].waitForExistence(timeout: 5))
-        app.segmentedControls["studioMeasurementMode"].buttons["Área plana"].tap()
+        app.segmentedControls["studioMeasurementMode"].buttons["Planar Area"].tap()
         XCTAssertTrue(app.staticTexts["studioMeasurementResult"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["studioMeasurementResult"].label.contains("m²"))
         app.buttons["studioResetMeasurement"].tap()
@@ -66,19 +62,32 @@ final class FormaUITests: XCTestCase {
         app.swipeUp()
         app.buttons["verifyIntegrity"].tap()
         XCTAssertTrue(app.staticTexts["integrityResult"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["integrityResult"].label.contains("coinciden"))
+        XCTAssertTrue(app.staticTexts["integrityResult"].label.contains("match"))
         app.swipeDown()
         app.swipeDown()
-        app.buttons["detailBack"].tap()
+        app.navigationBars["Scan Details"].buttons.firstMatch.tap()
         XCTAssertTrue(app.buttons["demoScan"].waitForExistence(timeout: 5))
+
+        let search = app.searchFields.firstMatch
+        for _ in 0..<4 where !search.isHittable { app.swipeDown() }
+        XCTAssertTrue(search.isHittable)
+        search.tap()
+        search.typeText("Sample")
+        XCTAssertTrue(app.buttons["demoScan"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["startCapture"].exists)
+        search.typeText(" missing")
+        let noResults = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH[c] %@", "No Results"))
+        XCTAssertTrue(noResults.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["demoScan"].exists)
     }
 
     func testSimulatorExplainsUnavailableCaptureWithoutSavingFakeData() throws {
         let app = XCUIApplication()
         app.launchEnvironment["FORMA_UI_TESTING"] = "1"
+        app.launchArguments += ["-AppleLanguages", "(es)"]
         app.launch()
         XCTAssertTrue(app.buttons["startCapture"].waitForExistence(timeout: 10))
-        for (mode, message) in [("lidar", "LiDAR no disponible"), ("object", "Dispositivo no compatible"), ("room", "No se pudo crear el plano")] {
+        for (mode, message) in [("lidar", "LiDAR Unavailable"), ("object", "Device Unsupported"), ("room", "Couldn’t Create the Floor Plan")] {
             app.buttons["mode-\(mode)"].tap()
             app.buttons["startCapture"].tap()
             if mode == "lidar" {

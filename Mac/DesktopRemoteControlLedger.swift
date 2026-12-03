@@ -34,13 +34,13 @@ final class DesktopRemoteControlLedger {
         if let entry = value.entries[command.id.uuidString] {
             guard entry.command.jobID == command.jobID, entry.command.action == command.action,
                   entry.command.expectedRevision == command.expectedRevision else {
-                return .recorded(.init(state: "rejected", error: "El identificador del comando ya pertenece a otra solicitud."))
+                return .recorded(.init(state: "rejected", error: "The command identifier already belongs to another request."))
             }
             return .recorded(entry.outcome ?? .init(state: "uncertain", error:
-                "La Mac se interrumpió durante este comando. No se volverá a ejecutar; consulta el estado y envía una nueva acción si todavía la necesitas."))
+                "The Mac was interrupted during this command. It will not be executed again; check the status and send a new action if you still need it."))
         }
         let reason = rejection ?? (command.expectedRevision == value.revision ? nil :
-            "El estado de control cambió. Actualiza el trabajo antes de enviar otra acción.")
+            "The control state changed. Update the work before sending another action.")
         let outcome = reason.map { Outcome(state: "rejected", error: $0) }
         value.entries[command.id.uuidString] = Entry(command: command, createdAt: Date(), outcome: outcome)
         if outcome == nil { value.revision = UUID() }
@@ -52,7 +52,7 @@ final class DesktopRemoteControlLedger {
         var value = try document(command.jobID)
         guard var entry = value.entries[command.id.uuidString], entry.outcome == nil,
               entry.command.action == command.action, entry.command.expectedRevision == command.expectedRevision else {
-            throw failure("No se pudo confirmar el registro del comando; no se repetirá automáticamente.")
+            throw failure("Could not confirm command log; will not be repeated automatically.")
         }
         entry.outcome = outcome; value.entries[command.id.uuidString] = entry
         try save(value)
@@ -71,11 +71,11 @@ final class DesktopRemoteControlLedger {
         }
         let attributes = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
         guard attributes.isRegularFile == true, attributes.isSymbolicLink != true else {
-            throw failure("El registro de controles no es un archivo regular; se conservó para revisión.")
+            throw failure("Control log is not a regular file; it was kept for review.")
         }
         let value = try JSONDecoder().decode(Document.self, from: Data(contentsOf: file))
         guard value.schemaVersion == 1, value.jobID == id else {
-            throw failure("El registro de controles necesita revisión; no se ejecutó la acción.")
+            throw failure("The control log needs revision; the action was not executed.")
         }
         return value
     }
@@ -84,7 +84,7 @@ final class DesktopRemoteControlLedger {
         let attributes = try root.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         guard attributes.isDirectory == true, attributes.isSymbolicLink != true,
               root.standardizedFileURL == root.resolvingSymlinksInPath().standardizedFileURL else {
-            throw failure("La carpeta de controles debe ser una carpeta local sin enlaces simbólicos.")
+            throw failure("The control folder must be a local folder without symbolic links.")
         }
     }
     private func save(_ value: Document) throws {
@@ -101,9 +101,9 @@ final class DesktopRemoteControlLedger {
         try handle.synchronize()
         // Atomic replacement must survive a process crash with its directory entry.
         let descriptor = open(file.deletingLastPathComponent().path, O_RDONLY)
-        guard descriptor >= 0 else { throw failure("No se pudo sincronizar la carpeta de controles.") }
+        guard descriptor >= 0 else { throw failure("Couldn’t sync the controls folder.") }
         defer { close(descriptor) }
-        guard fsync(descriptor) == 0 else { throw failure("No se pudo confirmar el registro durable del control.") }
+        guard fsync(descriptor) == 0 else { throw failure("Durable control log could not be confirmed.") }
     }
     private static func failure(_ message: String) -> HybridTransfer.TransferError { .failed(message) }
     private func failure(_ message: String) -> HybridTransfer.TransferError { Self.failure(message) }

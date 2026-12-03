@@ -1,19 +1,32 @@
 import SwiftUI
 
 enum FormaStyle {
-    static let background = Color(red: 0.055, green: 0.060, blue: 0.067)
-    static let panel = Color(red: 0.095, green: 0.103, blue: 0.11)
-    static let accent = Color(red: 1, green: 0.36, blue: 0.18)
-    static let cream = Color(red: 0.96, green: 0.94, blue: 0.89)
-    static let muted = Color(red: 0.57, green: 0.60, blue: 0.61)
+    static let background = adaptive(light: 0xF5F2ED, dark: 0x0E0F11)
+    static let panel = adaptive(light: 0xFFFDFA, dark: 0x191B1D)
+    static let accent = adaptive(light: 0xA73513, dark: 0xFF7047, highContrastDark: 0xFF8866)
+    static let onAccent = adaptive(light: 0xFFFFFF, dark: 0x161213)
+    static let cream = adaptive(light: 0x25211E, dark: 0xF5EFE3)
+    static let muted = adaptive(light: 0x645D57, dark: 0xA8AEAF, highContrastDark: 0xC5C9CA)
+
+    private static func adaptive(light: UInt32, dark: UInt32, highContrastDark: UInt32? = nil) -> Color {
+        Color(uiColor: UIColor { traits in
+            let rgb = traits.userInterfaceStyle == .dark
+                ? (traits.accessibilityContrast == .high ? highContrastDark ?? dark : dark)
+                : light
+            return UIColor(red: CGFloat((rgb >> 16) & 255) / 255,
+                           green: CGFloat((rgb >> 8) & 255) / 255,
+                           blue: CGFloat(rgb & 255) / 255, alpha: 1)
+        })
+    }
 }
 
 struct Eyebrow: View {
     var text: String
-    @ScaledMetric(relativeTo: .caption) private var textSize = 10.0
     var body: some View {
-        Text(text.uppercased()).font(.system(size: textSize, weight: .medium, design: .monospaced))
-            .tracking(2).foregroundStyle(FormaStyle.muted)
+        Text(text.uppercased())
+            .font(.caption.weight(.medium).monospaced())
+            .tracking(1)
+            .foregroundStyle(FormaStyle.muted)
     }
 }
 
@@ -21,17 +34,16 @@ struct PrimaryButton: View {
     var title: String
     var symbol: String = "arrow.up.right"
     var action: () -> Void
-    @ScaledMetric(relativeTo: .headline) private var textSize = 16.0
-    @ScaledMetric(relativeTo: .headline) private var symbolSize = 19.0
+
     var body: some View {
         Button(action: action) {
-            HStack {
-                Text(title).font(.system(size: textSize, weight: .semibold))
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Image(systemName: symbol).font(.system(size: symbolSize, weight: .medium))
-                    .accessibilityHidden(true)
-            }.padding(20).foregroundStyle(.black).background(FormaStyle.accent, in: RoundedRectangle(cornerRadius: 18))
-        }.buttonStyle(.plain)
+            Label(title, systemImage: symbol)
+                .font(.headline)
+                .foregroundStyle(FormaStyle.onAccent)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
     }
 }

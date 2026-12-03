@@ -181,7 +181,7 @@ final class HybridRemoteClientTests: XCTestCase {
         XCTAssertEqual(pending.jobID, fixture.jobID)
         XCTAssertEqual(try HybridDeliveryReceipt.load(scanID: fixture.scan.id, request: fixture.request, in: fixture.receipts)?.pendingCommand, pending)
         receiver.stop()
-        try await wait("lost reply observed") { !controller.commanding && controller.commandNotice?.contains("No se recibió confirmación") == true }
+        try await wait("lost reply observed") { !controller.commanding && controller.commandNotice?.contains("No confirmation received") == true }
         XCTAssertEqual(controller.pendingCommand, pending)
         await remote.releaseAll()
         let committedEffects = await remote.effectCount()
@@ -199,7 +199,7 @@ final class HybridRemoteClientTests: XCTestCase {
         XCTAssertEqual(finalEffects, 1)
         let recoveredStatus = await restarted.currentStatus()
         XCTAssertEqual(cold.remoteStatus?.controlRevision, recoveredStatus.controlRevision)
-        XCTAssertEqual(cold.remoteStatusLabel, "Pausado en tu Mac", "A confirmed paused backend state must not be described as an outstanding pause request")
+        XCTAssertEqual(cold.remoteStatusLabel, "Paused on your Mac", "A confirmed paused backend state must not be described as an outstanding pause request")
         XCTAssertNil(try HybridDeliveryReceipt.load(scanID: fixture.scan.id, request: fixture.request, in: fixture.receipts)?.pendingCommand)
         try fixture.assertSourcesUnchanged()
     }
@@ -322,14 +322,14 @@ final class HybridRemoteClientTests: XCTestCase {
         XCTAssertNil(controller.destinationAcknowledgedAt, "A valid ACK from A is not an ACK from the newly selected B")
         XCTAssertNil(controller.remoteStatus)
         XCTAssertFalse(controller.remoteStatusIsCurrentDestination)
-        XCTAssertFalse(controller.status.contains("confirmó todos"))
-        XCTAssertTrue(controller.status.contains("Entrega anterior"))
+        XCTAssertFalse(controller.status.contains("confirmed all"))
+        XCTAssertTrue(controller.status.contains("Previous Delivery"))
         let history = try XCTUnwrap(HybridDeliveryReceipt.load(scanID: fixture.scan.id, request: fixture.request, in: fixture.receipts))
         XCTAssertEqual(history.acknowledgedAt, firstDate, "Changing a connection must preserve historical evidence")
         controller.refreshRemoteStatus()
         try await wait("second Mac honestly reports unknown") { !controller.checkingStatus && controller.remoteStatus?.state == "unknown" }
         XCTAssertNil(controller.destinationAcknowledgedAt, "An authenticated status query does not verify every source file")
-        XCTAssertFalse(controller.status.contains("confirmó todos"))
+        XCTAssertFalse(controller.status.contains("confirmed all"))
 
         controller.send(verifyingDelivery: true)
         try await wait("second Mac committed files but has not sent its ACK") { secondACK.waiting && controller.transferring }
@@ -352,8 +352,8 @@ final class HybridRemoteClientTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: secondIncoming.path), [jobID.uuidString])
         let cold = fixture.controller(secondTarget)
         XCTAssertNil(cold.destinationAcknowledgedAt, "Loading an old receipt cannot authenticate a new pairing session")
-        XCTAssertFalse(cold.status.contains("confirmó todos"))
-        XCTAssertTrue(cold.status.contains("Entrega anterior"))
+        XCTAssertFalse(cold.status.contains("confirmed all"))
+        XCTAssertTrue(cold.status.contains("Previous Delivery"))
         try fixture.assertSourcesUnchanged()
     }
 

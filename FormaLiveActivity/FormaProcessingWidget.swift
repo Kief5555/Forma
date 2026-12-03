@@ -21,7 +21,7 @@ struct FormaProcessingWidget: Widget {
                 DynamicIslandExpandedRegion(.trailing) {
                     Text(processingPercent(context.state))
                         .font(.headline.monospacedDigit()).foregroundStyle(.white)
-                        .accessibilityLabel("Progreso: \(processingPercent(context.state))")
+                        .accessibilityLabel("Progress: \(processingPercent(context.state))")
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -44,7 +44,7 @@ struct FormaProcessingWidget: Widget {
             } compactTrailing: {
                 Text(processingPercent(context.state)).font(.caption.monospacedDigit())
                     .foregroundStyle(processingAccent)
-                    .accessibilityLabel("Progreso: \(processingPercent(context.state))")
+                    .accessibilityLabel("Progress: \(processingPercent(context.state))")
             } minimal: {
                 Image(systemName: processingSymbol(context.state)).foregroundStyle(processingAccent)
                     .accessibilityLabel("Forma, \(processingPercent(context.state)), \(context.state.status)")
@@ -66,7 +66,7 @@ private struct FormaProcessingLockScreenView: View {
                 Text(context.attributes.title).font(.headline).lineLimit(1)
                 Spacer(minLength: 0)
                 Text(processingPercent(context.state)).font(.headline.monospacedDigit())
-                    .accessibilityLabel("Progreso: \(processingPercent(context.state))")
+                    .accessibilityLabel("Progress: \(processingPercent(context.state))")
             }
             ProgressView(value: processingProgress(context.state)).tint(processingAccent)
             HStack(spacing: 10) {
@@ -91,20 +91,20 @@ private struct FormaProcessingPauseButton: View {
             let paused = phase == "paused"
             Button(intent: FormaProcessingActionIntent(
                 jobID: context.attributes.jobID.uuidString, action: paused ? "resume" : "pause")) {
-                Label(paused ? "Reanudar" : "Pausar", systemImage: paused ? "play.fill" : "pause.fill")
+                Label(paused ? "Resume" : "Pause", systemImage: paused ? "play.fill" : "pause.fill")
                     .font(.caption.bold())
             }
             .buttonStyle(.bordered).tint(processingAccent)
             .accessibilityIdentifier("formaActivityPause")
         } else if phase == "pausedForeground" {
             Link(destination: processingURL) {
-                Label("Abrir Forma", systemImage: "arrow.up.forward.app")
+                Label("Open Forma", systemImage: "arrow.up.forward.app")
                     .font(.caption.bold())
             }
             .buttonStyle(.bordered).tint(processingAccent)
             .accessibilityIdentifier("formaActivityOpenApp")
         } else if phase == "pausing" {
-            Label("Pausando…", systemImage: "pause.circle")
+            Label("Pausing…", systemImage: "pause.circle")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

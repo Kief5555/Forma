@@ -33,7 +33,7 @@ struct DesktopGaussianPreview: NSViewRepresentable {
         let renderer = GaussianMetalRenderer()
         private var previousPan = CGPoint.zero
         func attach(_ view: GaussianInteractionMTKView,url: URL) {
-            let label = NSTextField(labelWithString: "Cargando Gaussian 3D…")
+            let label = NSTextField(labelWithString: "Loading Gaussian 3D…")
             label.textColor = .white
             label.backgroundColor = NSColor.black.withAlphaComponent(0.65); label.drawsBackground = true
             label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
@@ -48,10 +48,10 @@ struct DesktopGaussianPreview: NSViewRepresentable {
                 label.trailingAnchor.constraint(equalTo: view.trailingAnchor,constant: -12),
                 label.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)])
             let previous = NSButton(title: "‹", target: self, action: #selector(previousView))
-            let captured = NSButton(title: "Vista capturada", target: self, action: #selector(capturedView))
+            let captured = NSButton(title: "Captured View", target: self, action: #selector(capturedView))
             let overview = NSButton(title: "General", target: self, action: #selector(overview))
             let next = NSButton(title: "›", target: self, action: #selector(nextView))
-            previous.setAccessibilityLabel("Vista capturada anterior"); next.setAccessibilityLabel("Vista capturada siguiente")
+            previous.setAccessibilityLabel("Previous Captured View"); next.setAccessibilityLabel("Next view")
             let controls = NSStackView(views: [previous, captured, overview, next])
             controls.spacing = 8; controls.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(controls)
@@ -69,7 +69,7 @@ struct DesktopGaussianPreview: NSViewRepresentable {
                 self?.renderer.zoom(scale: Float(exp(amount * (precise ? 0.01 : 0.08))))
             }
             renderer.attach(view,url: url) { [weak label] text in
-                label?.stringValue = text.replacingOccurrences(of: "Pellizca para ampliar",with: "Pellizca o usa la rueda para ampliar")
+                label?.stringValue = text.replacingOccurrences(of: "Pinch to zoom", with: "Scroll or pinch to zoom")
             }
         }
         @objc private func previousView() { renderer.previousCapturedView() }

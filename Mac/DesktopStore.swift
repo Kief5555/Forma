@@ -10,9 +10,24 @@ struct DesktopJob: Identifiable, Codable {
     var title: String
     var state = "En cola"
     var progress = 0.0
-    var status = "Fuentes originales conservadas"
+    var status = "Original sources preserved"
     var resultID: UUID?
     var processingRequest: HybridTransfer.ProcessingRequest?
+
+    // State is a legacy storage value shared with existing job manifests.
+    var stateTitle: String {
+        switch state {
+        case "En cola": "Queued"
+        case "Procesando": "Processing"
+        case "Pausando": "Pausing"
+        case "Pausado": "Paused"
+        case "Guardado pendiente": "Save Pending"
+        case "Completado": "Completed"
+        case "Cancelado": "Cancelled"
+        case "Error": "Failed"
+        default: "Interrupted"
+        }
+    }
 }
 
 @MainActor
@@ -63,13 +78,13 @@ final class DesktopStore: ObservableObject {
                         let config = root.appendingPathComponent("Work/Gaussian-\(job.id.uuidString)/config.json")
                         if !FileManager.default.fileExists(atPath: config.path) {
                             if job.state == "Pausando" || job.state == "Pausado" {
-                                job.state = "Pausado"; job.status = "Pausa manual conservada; continúa cuando lo indiques"
+                                job.state = "Pausado"; job.status = "Paused by user"
                             } else {
-                                job.state = "En cola"; job.status = "Preparación Gaussian conservada para continuar"
+                                job.state = "En cola"; job.status = "Gaussian preparation ready to resume"
                             }
                         }
                     } else {
-                        job.state = "Interrumpido"; job.status = "Fuentes conservadas. Reanudar inicia un nuevo proceso desde ellas."
+                        job.state = "Interrumpido"; job.status = "Resume to reprocess the saved source files."
                     }
                 }
                 return job
@@ -125,7 +140,7 @@ final class DesktopStore: ObservableObject {
                 guard let self else { return }
                 self.registerGaussianResult(record, sourceJob: job)
             }, helperURL: gaussianHelperURL, shadersURL: gaussianShadersURL, onControl: { [weak self] _ in
-                guard let self else { throw RGBDDatasetError.invalid("Forma Desktop no está disponible.") }
+                guard let self else { throw RGBDDatasetError.invalid("Forma Desktop is not available.") }
                 try self.remoteControlLedger.noteHumanIntent(for: job.id)
             })
         if job.processingRequest?.kind == .gaussian, !controller.hasWorkspace {
@@ -147,7 +162,7 @@ final class DesktopStore: ObservableObject {
         }, setWorking: { [weak self] in self?.updateActivity(working: $0) }, onSave: { [weak self] record in
             guard let self else { return }
             self.registerAIResult(record, sourceJob: job)
-        }, onIssue: { [weak self] message in self?.error = "El trabajo IA se conserva. " + message })
+        }, onIssue: { [weak self] message in self?.error = "The AI work is preserved. " + message })
         localAIControllers[record.id] = controller
         return controller
     }
@@ -172,8 +187,8 @@ final class DesktopStore: ObservableObject {
             }, onSave: { [weak self] result in
                 guard let self else { return }
                 let derived = DesktopJob(id: UUID(), sourcePath: job.sourcePath, duration: job.duration,
-                    title: "Geometría refinada · " + job.title, state: "Completado", progress: 1,
-                    status: "Copia independiente; geometría y fuentes originales conservadas", resultID: result.id)
+                    title: "Refined geometry · " + job.title, state: "Completado", progress: 1,
+                    status: "Independent copy; geometry and original sources preserved", resultID: result.id)
                 self.jobs.append(derived); self.selectedID = derived.id; self.persist()
             })
         geometryControllers[record.id] = controller
@@ -185,7 +200,7 @@ final class DesktopStore: ObservableObject {
         }, onSave: { [weak self] record in
             guard let self else { return }
             let derived = DesktopJob(id: UUID(), sourcePath: job.sourcePath, duration: job.duration,
-                title: "Fotogrametría · " + job.title, state: "Completado", progress: 1, status: "Modelo fotográfico independiente; fuentes conservadas", resultID: record.id)
+                title: "Photogrammetry · " + job.title, state: "Completado", progress: 1, status: "Independent photographic model; preserved sources", resultID: record.id)
             self.jobs.append(derived); self.selectedID = derived.id; self.persist()
         })
     }
@@ -205,17 +220,17 @@ final class DesktopStore: ObservableObject {
                               title: title, processingRequest: request))
             selectedID = received.id; persist(); next()
         } catch {
-            self.error = "La solicitud recibida no se inició; sus fuentes se conservan. " + error.localizedDescription
+            self.error = "The request received was not initiated; its sources are retained. " + error.localizedDescription
         }
     }
     func receiveUSB() {
-        guard receiver.isListening else { error = "Activa primero Recibir desde iPhone y copia la clave de sesión."; return }
+        guard receiver.isListening else { error = "Activate first Receive from iPhone and copy the login key."; return }
         guard !receiver.isUSBContinuousEnabled else { return }
         do {
             if usbProxy?.isRunning != true {
                 let candidates = ["/opt/homebrew/bin/iproxy", "/usr/local/bin/iproxy"]
                 guard let executable = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else {
-                    error = "USB-C necesita iproxy de libusbmuxd. Instálalo con Homebrew: brew install libusbmuxd. Wi-Fi sigue disponible."; return
+                    error = "USB-C needs libusbmuxd iproxy. Install it with Homebrew: brew install libusbmuxd. Wi-Fi is still available."; return
                 }
                 let process = Process(); process.executableURL = URL(fileURLWithPath: executable)
                 process.arguments = ["-l", "-s", "127.0.0.1", "49232:49231"]
@@ -239,7 +254,7 @@ final class DesktopStore: ObservableObject {
     func chooseImport() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.allowsMultipleSelection = false
-        panel.message = "Elige una carpeta de captura de Forma o su carpeta fuentes (dataset.json y malla original)."
+        panel.message = "Choose a Forma capture folder or its source folder (dataset.json and original mesh)."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         importDirectory(url)
     }
@@ -255,12 +270,12 @@ final class DesktopStore: ObservableObject {
                     let fm = FileManager.default
                     let candidates = [source, source.appendingPathComponent("fuentes"), source.appendingPathComponent("dataset")]
                     guard let dataset = candidates.first(where: { fm.fileExists(atPath: $0.appendingPathComponent("dataset.json").path) }) else {
-                        throw RGBDDatasetError.invalid("No se encontró dataset.json. Importa la carpeta de fuentes RGB-D completa.")
+                        throw RGBDDatasetError.invalid("dataset.json is missing. Import the complete RGB-D source folder.")
                     }
                     let meshes = [dataset.appendingPathComponent("malla-original.json"), source.appendingPathComponent("malla-original.json"),
                                   source.appendingPathComponent("datos-1-malla-original.json"), source.appendingPathComponent("malla.json")]
                     guard let mesh = meshes.first(where: { fm.fileExists(atPath: $0.path) }) else {
-                        throw RGBDDatasetError.invalid("Falta malla-original.json o malla.json junto a las fuentes.")
+                        throw RGBDDatasetError.invalid("The source folder is missing malla-original.json or malla.json.")
                     }
                     _ = try RGBDDatasetManifest.load(from: dataset)
                     let raw = try JSONDecoder().decode(MeshSnapshot.self, from: Data(contentsOf: mesh))
@@ -275,7 +290,7 @@ final class DesktopStore: ObservableObject {
                     try fm.moveItem(at: stage, to: final)
                     return HybridTransfer.ReceivedJob(id: id, directory: final, duration: 0)
                 }.value
-                enqueue(received, title: "Importada · \(source.lastPathComponent)")
+                enqueue(received, title: "Imported · \(source.lastPathComponent)")
             } catch { self.error = error.localizedDescription }
         }
     }
@@ -292,7 +307,7 @@ final class DesktopStore: ObservableObject {
                 try remoteControlLedger.noteHumanIntent(for: id)
                 update(id) { $0.state = "Pausando" }; try persistDurably(); _ = gate?.requestPause()
             }
-        } catch { self.error = "No se pudo registrar la pausa; no se cambió el control. " + error.localizedDescription }
+        } catch { self.error = "Couldn’t record the pause request. The job’s controls are unchanged. " + error.localizedDescription }
     }
     func resume(_ id: UUID) {
         if let controller = gaussianControllers[id], controller.hasWorkspace,
@@ -310,9 +325,9 @@ final class DesktopStore: ObservableObject {
             guard let index = jobs.firstIndex(where: { $0.id == id }), jobs[index].resultID == nil else { return }
             try remoteControlLedger.noteHumanIntent(for: id)
             jobs[index].state = "En cola"
-            jobs[index].status = "Esperando turno de procesamiento; fuentes originales conservadas"
+            jobs[index].status = "Queued for processing"
             try persistDurably(); next()
-        } catch { self.error = "No se pudo registrar la continuación; el estado se conserva. " + error.localizedDescription }
+        } catch { self.error = "Cannot record continuation; status is preserved. " + error.localizedDescription }
     }
     func cancel() {
         let id = activeID ?? gaussianControllers.first(where: { $0.value.busy })?.key
@@ -325,7 +340,7 @@ final class DesktopStore: ObservableObject {
             } else {
                 try remoteControlLedger.noteHumanIntent(for: id); gate?.cancel(); active?.cancel()
             }
-        } catch { self.error = "No se pudo registrar la cancelación; no se cambió el control. " + error.localizedDescription }
+        } catch { self.error = "Cancellation could not be recorded; control was not changed. " + error.localizedDescription }
     }
     func retrySave() {
         if let pending = library.pendingCapture,
@@ -344,16 +359,16 @@ final class DesktopStore: ObservableObject {
         let id = activeID
         Task {
             if let saved = await library.save(pending) {
-                if let id { update(id) { $0.resultID = saved.id; $0.state = "Completado"; $0.progress = 1; $0.status = "Modelo y originales guardados" } }
+                if let id { update(id) { $0.resultID = saved.id; $0.state = "Completado"; $0.progress = 1; $0.status = "Model and originals saved" } }
                 else if let original = pending.sourceScanID, let source = jobs.first(where: { $0.resultID == original }) {
                     let derived = DesktopJob(id: UUID(), sourcePath: source.sourcePath, duration: source.duration,
-                        title: "Textura IA · " + source.title, state: "Completado", progress: 1,
-                        status: "Restauración Core ML local; original conservado", resultID: saved.id)
+                        title: "Texture AI · " + source.title, state: "Completado", progress: 1,
+                        status: "Local Core ML restoration; original preserved", resultID: saved.id)
                     jobs.append(derived); selectedID = derived.id
                 }
                 else if let source = jobs.first(where: { URL(fileURLWithPath: $0.sourcePath).appendingPathComponent("dataset").standardizedFileURL == pending.captureDatasetURL?.standardizedFileURL }) {
                     let derived = DesktopJob(id: UUID(), sourcePath: source.sourcePath, duration: source.duration,
-                        title: "Fotogrametría · " + source.title, state: "Completado", progress: 1, status: "Modelo fotográfico guardado", resultID: saved.id)
+                        title: "Photogrammetry · " + source.title, state: "Completado", progress: 1, status: "Saved Photo Model", resultID: saved.id)
                     jobs.append(derived); selectedID = derived.id
                 }
                 if let work = pending.cleanupDirectory, work.standardizedFileURL.path.hasPrefix(root.appendingPathComponent("Work").standardizedFileURL.path + "/") {
@@ -364,7 +379,7 @@ final class DesktopStore: ObservableObject {
         }
     }
     private func updateActivity(working: Bool) {
-        if working, activity == nil { activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Procesamiento local de Forma") }
+        if working, activity == nil { activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "On-device processing in Forma") }
         else if !working, let activity { ProcessInfo.processInfo.endActivity(activity); self.activity = nil }
     }
     private func synchronizeSavingState() {
@@ -376,13 +391,13 @@ final class DesktopStore: ObservableObject {
         }
         for (id, controller) in gaussianControllers where controller.saving && ownsCurrentSaving(id) {
             do { try synchronizeRemoteSavingRevision(for: id) }
-            catch { self.error = "No se pudo registrar el control del guardado Gaussian actual." }
+            catch { self.error = "Could not record current Gaussian save control." }
         }
         let state = library.savingState
         updateActivity(working: state.phase == .running || state.phase == .pauseRequested)
         if let id = activeID {
             do { try synchronizeRemoteSavingRevision(for: id) }
-            catch { self.error = "No se pudo registrar el cambio manual del guardado; los controles remotos necesitan revisión." }
+            catch { self.error = "Could not record manual change of save; remote controls need revision." }
             update(id) {
                 $0.status = library.savingStage
                 if library.savingTotalBytes > 0 { $0.progress = Double(library.savingCompletedBytes)/Double(library.savingTotalBytes) }
@@ -402,7 +417,7 @@ final class DesktopStore: ObservableObject {
             controller.resumeExisting()
             synchronizeGaussianState(for: id)
             if controller.busy { activeID = id; return }
-            if !controller.notice.isEmpty { error = "El trabajo Gaussian se conserva. " + controller.notice }
+            if !controller.notice.isEmpty { error = "Gaussian work is preserved. " + controller.notice }
         }
         while !recoveringLocalAI.isEmpty {
             let sourceID = recoveringLocalAI.removeFirst()
@@ -410,7 +425,7 @@ final class DesktopStore: ObservableObject {
                   let controller = localAIController(for: sourceJob), controller.shouldResumeAutomatically else { continue }
             controller.start()
             if controller.busy { return }
-            error = "El trabajo IA se conserva, pero no pudo reanudarse: " + controller.notice
+            error = "The work AI is preserved, but could not be resumed: " + controller.notice
         }
         guard let job = jobs.first(where: { $0.state == "En cola" }) else { return }
         if job.processingRequest?.kind == .gaussian {
@@ -426,17 +441,17 @@ final class DesktopStore: ObservableObject {
                 self.updateActivity(working: snapshot.phase == .running || snapshot.phase == .pauseRequested)
                 self.update(id) {
                     switch snapshot.phase {
-                    case .pauseRequested: $0.state = "Pausando"; $0.status = "Esperando un punto seguro del procesamiento"
-                    case .paused: $0.state = "Pausado"; $0.status = "Pausa confirmada; fuentes y trabajo en memoria conservados"
+                    case .pauseRequested: $0.state = "Pausando"; $0.status = "Waiting for a safe processing point"
+                    case .paused: $0.state = "Pausado"; $0.status = "Processing paused. Source files and progress are preserved."
                     case .running: $0.state = "Procesando"
-                    case .cancelled: $0.status = "Cancelando y limpiando la versión de trabajo"
+                    case .cancelled: $0.status = "Cancelling and cleaning up the working copy"
                     }
                 }
             }
         }
         let control = gate!
         updateActivity(working: true)
-        update(id) { $0.state = "Procesando"; $0.progress = 0; $0.status = "Preparando una copia de trabajo" }
+        update(id) { $0.state = "Procesando"; $0.progress = 0; $0.status = "Preparing a working copy" }
         let work = root.appendingPathComponent("Work/\(id.uuidString)-\(UUID().uuidString)")
         active = Task { [self] in
             var preserveWork = false
@@ -462,34 +477,34 @@ final class DesktopStore: ObservableObject {
                     Task { @MainActor in self?.update(id) { $0.progress = progress; if $0.state == "Procesando" { $0.status = title } } }
                 }
                 try Task.checkCancellation()
-                update(id) { $0.status = "Guardando paquete, fuentes y huellas de integridad" }
+                update(id) { $0.status = "Saving the package and writing file checksums" }
                 if let saved = await library.save(result) {
-                    update(id) { $0.resultID = saved.id; $0.state = "Completado"; $0.progress = 1; $0.status = "Modelo y originales guardados" }
+                    update(id) { $0.resultID = saved.id; $0.state = "Completado"; $0.progress = 1; $0.status = "Model and originals saved" }
                 } else {
                     preserveWork = true
-                    update(id) { $0.state = "Guardado pendiente"; $0.status = library.error ?? "Conservado para reintentar" }
+                    update(id) { $0.state = "Guardado pendiente"; $0.status = library.error ?? "Ready to retry" }
                 }
-            } catch is CancellationError { update(id) { $0.state = "Cancelado"; $0.status = "Las fuentes originales siguen disponibles; puedes reiniciar" } }
+            } catch is CancellationError { update(id) { $0.state = "Cancelado"; $0.status = "Original source files are still available; you can restart" } }
             catch { update(id) { $0.state = "Error"; $0.status = error.localizedDescription } }
         }
     }
 
     private var remoteStatusProvider: @Sendable (UUID) async throws -> HybridTransfer.RemoteJobStatus {
         { [weak self] id in
-            guard let self else { throw RGBDDatasetError.invalid("Forma Desktop no está disponible.") }
+            guard let self else { throw RGBDDatasetError.invalid("Forma Desktop is not available.") }
             return await self.remoteStatus(for: id)
         }
     }
 
     private var remoteCommandProvider: HybridTransfer.CommandProvider {
         { [weak self] command in
-            guard let self else { throw RGBDDatasetError.invalid("Forma Desktop no está disponible.") }
+            guard let self else { throw RGBDDatasetError.invalid("Forma Desktop is not available.") }
             return try await self.remoteCommand(command)
         }
     }
     private var remoteResultProvider: HybridTransfer.ResultProvider {
         { [weak self] id in
-            guard let self else { throw RGBDDatasetError.invalid("Forma Desktop no está disponible.") }
+            guard let self else { throw RGBDDatasetError.invalid("Forma Desktop is not available.") }
             return try await self.remoteResult(for: id)
         }
     }
@@ -502,11 +517,11 @@ final class DesktopStore: ObservableObject {
             status.controlRevision = try remoteControlLedger.revision(for: id)
             status.supportedCommands = supportedRemoteCommands(for: id)
             if try remoteControlLedger.hasUncertainCommand(for: id) {
-                status.error = "Un control remoto quedó incierto al interrumpirse la Mac; no se repetirá automáticamente. Consulta su recibo antes de enviar una nueva acción."
+                status.error = "A remote control became uncertain when the Mac was interrupted; it will not be repeated automatically. Check your receipt before sending a new action."
             }
         } catch {
             status.supportedCommands = []
-            status.error = "El registro de controles necesita revisión en la Mac; no se admiten acciones hasta resolverlo."
+            status.error = "The control log needs revision on the Mac; actions are not supported until it is resolved."
         }
         return status
     }
@@ -574,9 +589,9 @@ final class DesktopStore: ObservableObject {
         // queued behind this command cannot let a stale resume win a human pause.
         try synchronizeRemoteSavingRevision(for: command.jobID)
         let job = jobs.first { $0.id == command.jobID }
-        let rejection = job == nil ? "No se encontró ese trabajo en Forma Desktop." :
+        let rejection = job == nil ? "That job was not found in Forma Desktop." :
             (supportedRemoteCommands(for: command.jobID).contains(command.action) ? nil :
-                "Esa acción no está disponible para el estado actual de este trabajo.")
+                "That action is not available for the current status of this work.")
         let claim = try remoteControlLedger.claim(command, rejection: rejection)
         switch claim {
         case .recorded(let outcome):
@@ -590,12 +605,12 @@ final class DesktopStore: ObservableObject {
             } catch {
                 // Effects may have reached the worker before an I/O error. A retry must
                 // never repeat this command, particularly resume after a later pause.
-                outcome = .init(state: "uncertain", error: "No se pudo confirmar el control. Consulta el estado en la Mac antes de enviar una nueva acción.")
+                outcome = .init(state: "uncertain", error: "Could not confirm control. Check the status on Mac before sending a new action.")
             }
             do { try remoteControlLedger.finish(command, outcome: outcome) }
             catch {
                 return .init(commandID: command.id, jobID: command.jobID, state: "uncertain",
-                             status: remoteStatus(for: command.jobID), error: "El registro final del comando no pudo confirmarse. No se repetirá automáticamente.")
+                             status: remoteStatus(for: command.jobID), error: "The final command record could not be confirmed. It will not be repeated automatically.")
             }
             return .init(commandID: command.id, jobID: command.jobID, state: outcome.state,
                          status: remoteStatus(for: command.jobID), error: outcome.error)
@@ -604,20 +619,20 @@ final class DesktopStore: ObservableObject {
 
     private func dispatchRemoteCommand(_ command: HybridTransfer.RemoteJobCommand) throws {
         guard let index = jobs.firstIndex(where: { $0.id == command.jobID }) else {
-            throw RGBDDatasetError.invalid("El trabajo ya no está disponible para control.")
+            throw RGBDDatasetError.invalid("The work is no longer available for control.")
         }
         let id = command.jobID
         let current = currentGaussianExecution(for: jobs[index])
         guard current?.publishedCurrentResult == nil, current != nil || jobs[index].resultID == nil else {
-            throw RGBDDatasetError.invalid("La ejecución ya terminó; su resultado se conserva.")
+            throw RGBDDatasetError.invalid("The execution is over; its result is preserved.")
         }
         if library.isSaving {
-            guard ownsCurrentSaving(id) else { throw RGBDDatasetError.invalid("El guardado pertenece a otro trabajo.") }
+            guard ownsCurrentSaving(id) else { throw RGBDDatasetError.invalid("The saved one belongs to another job.") }
             switch command.action {
             case .pause: library.pauseSaving()
             case .resume: if library.savingState.isPauseActive { library.toggleSavingPause() }
             case .cancel: library.cancelSaving()
-            case .export: throw RGBDDatasetError.invalid("El resultado ya se está guardando.")
+            case .export: throw RGBDDatasetError.invalid("The result is already being saved.")
             }
             return
         }
@@ -627,7 +642,7 @@ final class DesktopStore: ObservableObject {
                 jobs[index].state = "Pausando"; try persistDurably(); _ = gate.requestPause()
             case .resume: _ = gate.resume()
             case .cancel: gate.cancel(); active?.cancel()
-            case .export: throw RGBDDatasetError.invalid("La preparación todavía no produjo un entrenamiento.")
+            case .export: throw RGBDDatasetError.invalid("The preparation did not yet produce a training.")
             }
             return
         }
@@ -643,36 +658,36 @@ final class DesktopStore: ObservableObject {
             // DesktopGaussian exposes synchronous submission failures as notice.
             // Never acknowledge a failed append/launch as an accepted dispatch.
             if !controller.notice.isEmpty, !(command.action == .export && controller.phase == "completed") {
-                throw RGBDDatasetError.invalid("El motor no confirmó el envío del control; su estado se conserva.")
+                throw RGBDDatasetError.invalid("The engine did not confirm the shipment of the control; its condition is preserved.")
             }
             synchronizeGaussianState(for: id); return
         }
         switch command.action {
-        case .pause: jobs[index].state = "Pausado"; jobs[index].status = "Pausa remota conservada; fuentes originales disponibles"
+        case .pause: jobs[index].state = "Pausado"; jobs[index].status = "Paused remotely"
         case .resume:
             jobs[index].state = "En cola"
-            jobs[index].status = "Esperando turno de procesamiento; fuentes originales conservadas"
-        case .cancel: jobs[index].state = "Cancelado"; jobs[index].status = "Cancelado desde el iPhone; fuentes originales conservadas"
-        case .export: throw RGBDDatasetError.invalid("Este trabajo no tiene un entrenamiento Gaussian exportable.")
+            jobs[index].status = "Queued for processing"
+        case .cancel: jobs[index].state = "Cancelado"; jobs[index].status = "Cancelled from iPhone. The originals are still available."
+        case .export: throw RGBDDatasetError.invalid("This job doesn't have an exportable Gaussian training.")
         }
         try persistDurably(); next()
     }
 
     func remoteResult(for id: UUID) async throws -> HybridTransfer.ResultSource {
         guard let job = jobs.first(where: { $0.id == id }) else {
-            throw HybridTransfer.TransferError.failed("No se encontró ese trabajo en Forma Desktop.")
+            throw HybridTransfer.TransferError.failed("That job was not found in Forma Desktop.")
         }
         let current = currentGaussianExecution(for: job)
         let record: ScanRecord
         if hasConfiguredGaussianExecution(for: job) {
             guard let published = current?.publishedCurrentResult,
                   library.scans.contains(where: { $0.id == published.id }) else {
-                throw HybridTransfer.TransferError.failed("La ejecución Gaussian actual todavía no tiene un resultado completo publicado. El resultado anterior se conserva en la biblioteca.")
+                throw HybridTransfer.TransferError.failed("The current Gaussian execution does not yet have a complete published result. The above result is preserved in the library.")
             }
             record = published
         } else {
             guard let published = self.record(job), job.state == "Completado", job.progress == 1 else {
-                throw HybridTransfer.TransferError.failed("Este trabajo todavía no tiene un resultado completo publicado.")
+                throw HybridTransfer.TransferError.failed("This work still does not have a complete published result.")
             }
             record = published
         }
@@ -697,12 +712,12 @@ final class DesktopStore: ObservableObject {
                 samePublication = !hasConfiguredGaussianExecution(for: job) && self.record(job)?.id == record.id
             }
             guard samePublication else {
-                throw HybridTransfer.TransferError.failed("La ejecución cambió mientras se preparaba el paquete. Actualiza el estado antes de descargar su resultado.")
+                throw HybridTransfer.TransferError.failed("The execution changed while the package was being prepared. Update the status before downloading its result.")
             }
             return result
         } catch {
-            self.error = "No se pudo preparar el resultado remoto; el original se conserva. " + error.localizedDescription
-            throw HybridTransfer.TransferError.failed("No se pudo preparar un resultado completo de la ejecución actual. Revisa Forma Desktop; las publicaciones anteriores se conservan.")
+            self.error = "The remote result could not be prepared; the original was preserved. " + error.localizedDescription
+            throw HybridTransfer.TransferError.failed("A complete result of the current execution could not be prepared. Review Forma Desktop; previous publications are preserved.")
         }
     }
 
@@ -713,12 +728,12 @@ final class DesktopStore: ObservableObject {
     private func remoteStatusSnapshot(for id: UUID) -> HybridTransfer.RemoteJobStatus {
         guard let job = jobs.first(where: { $0.id == id }) else {
             return .init(id: id, state: "unknown", progress: 0, resultAvailable: false,
-                         error: "El trabajo todavía no figura en la cola de Forma Desktop.")
+                         error: "The work is still not on the Forma Desktop queue.")
         }
         let controller = currentGaussianExecution(for: job)
         if hasConfiguredGaussianExecution(for: job), controller == nil {
             return .init(id: id, state: "interrupted", progress: 0, resultAvailable: false,
-                         error: "La configuración de la ejecución actual necesita revisión; las publicaciones anteriores se conservan.")
+                         error: "The configuration of the current execution needs revision; previous publications are retained.")
         }
         if let current = controller?.publishedCurrentResult {
             return .init(id: id, state: "completed", progress: 1,
@@ -744,7 +759,7 @@ final class DesktopStore: ObservableObject {
             return .init(id: id, state: state, progress: controller.progress,
                          iteration: controller.iteration, targetIterations: controller.currentTargetIterations, splats: controller.splats,
                          resultAvailable: false, error: ["failed", "interrupted", "awaiting-save"].contains(state)
-                            ? "La ejecución actual necesita revisión; sus checkpoints y las publicaciones anteriores se conservan." : nil)
+                            ? "The current execution needs revision; its checkspoints and previous publications are preserved." : nil)
         }
         if let record = record(job) {
             return .init(id: id, state: "completed", progress: 1,
@@ -757,7 +772,7 @@ final class DesktopStore: ObservableObject {
         return .init(id: id, state: states[job.state] ?? "interrupted", progress: job.progress,
                      targetIterations: job.processingRequest?.iterations, resultAvailable: false,
                      error: ["Error", "Interrumpido", "Guardado pendiente"].contains(job.state)
-                        ? "El trabajo necesita revisión en Forma Desktop; sus fuentes se conservan." : nil)
+                        ? "The work needs revision in Forma Desktop; its sources are preserved." : nil)
     }
 
     private func readProcessingRequest(in directory: URL) throws -> HybridTransfer.ProcessingRequest? {
@@ -765,7 +780,7 @@ final class DesktopStore: ObservableObject {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
         guard attributes[.type] as? FileAttributeType == .typeRegular else {
-            throw RGBDDatasetError.invalid("La solicitud de procesamiento no es un archivo regular.")
+            throw RGBDDatasetError.invalid("The processing request is not a regular file.")
         }
         let request = try JSONDecoder().decode(HybridTransfer.ProcessingRequest.self, from: Data(contentsOf: url))
         try request.validate()
@@ -803,7 +818,7 @@ final class DesktopStore: ObservableObject {
             }
         }
         gate = control
-        update(id) { $0.state = "Procesando"; $0.status = "Preparando cámaras y semillas Gaussian en una copia local"; $0.progress = 0 }
+        update(id) { $0.state = "Procesando"; $0.status = "Preparing Gaussian cameras and seeds in a local copy"; $0.progress = 0 }
         persist(); updateActivity(working: true)
         let source = URL(fileURLWithPath: job.sourcePath, isDirectory: true)
         let parent = root.appendingPathComponent("Work/HybridGaussian-\(id.uuidString)")
@@ -815,7 +830,7 @@ final class DesktopStore: ObservableObject {
                         let fm = FileManager.default
                         let destination = parent.appendingPathComponent("source")
                         guard !fm.fileExists(atPath: destination.path) else {
-                            throw RGBDDatasetError.invalid("La copia Gaussian existente necesita revisión; se conservó sin sobrescribir.")
+                            throw RGBDDatasetError.invalid("The existing Gaussian copy needs revision; it was preserved without overwriting.")
                         }
                         try fm.createDirectory(at: parent, withIntermediateDirectories: true)
                         let stage = parent.appendingPathComponent(".preparing-\(UUID().uuidString)")
@@ -840,7 +855,7 @@ final class DesktopStore: ObservableObject {
                 if control.snapshot.phase == .cancelled { throw CancellationError() }
                 prepared = true
             } catch is CancellationError {
-                update(id) { $0.state = "Cancelado"; $0.status = "Fuentes conservadas; puedes volver a iniciar Gaussian" }
+                update(id) { $0.state = "Cancelado"; $0.status = "Training stopped. The source files are available for a new run." }
             } catch {
                 update(id) { $0.state = "Error"; $0.status = error.localizedDescription }
             }
@@ -855,7 +870,7 @@ final class DesktopStore: ObservableObject {
         controller.start(isUserInitiated: false)
         synchronizeGaussianState(for: job.id)
         if !controller.busy {
-            update(job.id) { $0.state = "Error"; $0.status = controller.notice.isEmpty ? "El motor Gaussian no pudo iniciar; fuentes conservadas" : controller.notice }
+            update(job.id) { $0.state = "Error"; $0.status = controller.notice.isEmpty ? "The Gaussian engine couldn’t start. The source files were kept." : controller.notice }
             activeID = nil; persist(); next()
         }
     }
@@ -888,12 +903,12 @@ final class DesktopStore: ObservableObject {
         if let index = jobs.firstIndex(where: { $0.id == sourceJob.id }),
            jobs[index].processingRequest?.kind == .gaussian, jobs[index].resultID == nil {
             jobs[index].resultID = record.id; jobs[index].state = "Completado"; jobs[index].progress = 1
-            jobs[index].status = "Gaussian Splatting guardado; fuentes originales conservadas"
+            jobs[index].status = "Gaussian model and original source files saved"
             selectedID = sourceJob.id; persist(); return
         }
         let derived = DesktopJob(id: UUID(), sourcePath: sourceJob.sourcePath, duration: sourceJob.duration,
             title: "Gaussian · " + sourceJob.title, state: "Completado", progress: 1,
-            status: "Gaussian Splatting local; fuentes originales conservadas", resultID: record.id)
+            status: "Gaussian model trained on this Mac", resultID: record.id)
         jobs.append(derived); selectedID = derived.id; persist()
     }
 
@@ -903,8 +918,8 @@ final class DesktopStore: ObservableObject {
     private func registerAIResult(_ record: ScanRecord, sourceJob: DesktopJob) {
         if let existing = jobs.first(where: { $0.resultID == record.id }) { selectedID = existing.id; return }
         let derived = DesktopJob(id: UUID(), sourcePath: sourceJob.sourcePath, duration: sourceJob.duration,
-            title: "Textura IA · " + sourceJob.title, state: "Completado", progress: 1,
-            status: "Restauración Core ML local; original conservado", resultID: record.id)
+            title: "Texture AI · " + sourceJob.title, state: "Completado", progress: 1,
+            status: "Local Core ML restoration; original preserved", resultID: record.id)
         jobs.append(derived); selectedID = derived.id; persist()
     }
 
@@ -927,11 +942,11 @@ final class DesktopStore: ObservableObject {
                 continue
             }
             guard library.scans.contains(where: { $0.id == job.sourceID }), jobs.contains(where: { $0.resultID == job.sourceID }) else {
-                failures.append("Falta la captura original del trabajo IA \(job.id.uuidString). Se conserva su workspace.")
+                failures.append("The original capture of the work AI \(job.id.uuidString) is missing. Your workspace is preserved.")
                 continue
             }
             if job.shouldResumeAutomatically { recoveringLocalAI.append(job.sourceID) }
-            else if job.state == .failed { failures.append(job.error ?? "Un trabajo IA conservado necesita revisión.") }
+            else if job.state == .failed { failures.append(job.error ?? "A saved AI job requires attention.") }
         }
         if !failures.isEmpty { error = failures.joined(separator: "\n") }
     }
@@ -939,6 +954,6 @@ final class DesktopStore: ObservableObject {
         do {
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             try JSONEncoder().encode(jobs).write(to: root.appendingPathComponent("jobs.json"), options: .atomic)
-        } catch { self.error = "No se pudo guardar la cola: \(error.localizedDescription)" }
+        } catch { self.error = "Could not save queue: \(error.localizedDescription)" }
     }
 }

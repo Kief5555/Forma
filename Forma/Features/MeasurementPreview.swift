@@ -8,10 +8,10 @@ enum PreviewViewpoint: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .perspective: return "Perspectiva"
-        case .front: return "Frontal"
-        case .top: return "Superior"
-        case .side: return "Lateral"
+        case .perspective: return "Perspective"
+        case .front: return "Front"
+        case .top: return "Top"
+        case .side: return "Side"
         }
     }
 
@@ -221,7 +221,7 @@ struct MeasurementPreview: UIViewRepresentable {
             annotations = nil
             view?.delegate = nil
             view?.scene = nil
-            showStatus("Cargando modelo 3D…")
+            showStatus("Loading 3D Model…")
             let token = UUID()
             loadToken = token
             performance = ViewerPerformanceRecorder(source: .sceneKitRender)
@@ -244,7 +244,7 @@ struct MeasurementPreview: UIViewRepresentable {
                     switch result {
                     case .success(let prepared): self.install(prepared)
                     case .failure(let error):
-                        self.showStatus("No se pudo abrir el modelo 3D.\n\(error.localizedDescription)")
+                        self.showStatus("Could not open model 3D. \n \(error.localizedDescription)")
                     }
                 }
             }
@@ -357,7 +357,7 @@ struct MeasurementPreview: UIViewRepresentable {
                 .searchMode: SCNHitTestSearchMode.closest.rawValue
             ])
             guard let hit = hits.first else {
-                showStatus("Toca una superficie del modelo. El fondo y los huecos no tienen medida.")
+                showStatus("Touch a surface of the model. The bottom and holes are not measured.")
                 return
             }
             // Converting the hit to the metric container removes only the display normalization.
@@ -435,18 +435,18 @@ struct MeasurementPreview: UIViewRepresentable {
         }
 
         private func showInstructions() {
-            if !measuring { showStatus("Arrastra para girar · Pellizca para ampliar" + (texturePreviewAdapted && showTexture ? "\nTexturas de pantalla adaptadas a la memoria · Exportación original" : "")) }
-            else if let measurementError { showStatus(measurementError + "\nUsa Rehacer para seleccionar otro contorno.") }
+            if !measuring { showStatus("Drag to rotate · Pinch to zoom" + (texturePreviewAdapted && showTexture ? "\n Display textures adapted to memory · Original export" : "")) }
+            else if let measurementError { showStatus(measurementError + "\n Use Reset to select another outline.") }
             else if measureArea {
                 if selected.count < 3 {
-                    showStatus("Marca al menos 3 esquinas en orden sobre una superficie plana.\n\(selected.count) puntos · Puedes girar el modelo entre puntos.")
+                    showStatus("Mark at least 3 corners in order on a flat surface. \n \(selected.count) points · You can rotate the model between points.")
                 } else {
-                    showStatus("\(selected.count) puntos · Toca otra esquina para ampliar el contorno.\nÁrea plana estimada del modelo · Usa Rehacer para empezar.")
+                    showStatus("\(selected.count) points · Tap another corner to enlarge the contour. \n Estimated flat area of the model · Use Reset to start.")
                 }
             }
-            else if selected.isEmpty { showStatus("Toca dos superficies para medir.\nArrastra para girar · Medida estimada del modelo") }
-            else if selected.count == 1 { showStatus("Primer punto marcado. Toca el segundo punto.\nPuedes girar el modelo entre ambos puntos.") }
-            else { showStatus("Distancia en línea recta sobre el modelo.\nToca para comenzar otra medida · Precisión no certificada") }
+            else if selected.isEmpty { showStatus("Tap two points on the surface. \n Drag to rotate · Estimated model measurement") }
+            else if selected.count == 1 { showStatus("First point marked. Tap the second point. \n You can rotate the model between both points.") }
+            else { showStatus("Straight line distance on the model. \n Tap to start another measurement · Uncertified accuracy") }
         }
 
         private func showStatus(_ text: String) {

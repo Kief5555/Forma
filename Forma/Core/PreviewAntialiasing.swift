@@ -7,9 +7,9 @@ enum PreviewAntialiasing: Int, CaseIterable, Identifiable {
     var id: Int { rawValue }
     var title: String {
         switch self {
-        case .fluid: return "Fluido · sin suavizado"
-        case .balanced: return "Equilibrado · 2×"
-        case .sharp: return "Nítido · 4×"
+        case .fluid: return "Smooth · No Antialiasing"
+        case .balanced: return "Balanced · 2×"
+        case .sharp: return "Sharp · 4×"
         }
     }
 

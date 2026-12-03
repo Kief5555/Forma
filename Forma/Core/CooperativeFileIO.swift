@@ -9,10 +9,10 @@ enum CooperativeFileIO {
         case invalidPath, unsupportedFile, occupiedOutput, tooLongName
         var errorDescription: String? {
             switch self {
-            case .invalidPath: "La carpeta contiene una ruta que no es segura para exportar."
-            case .unsupportedFile: "La exportación solo admite archivos regulares y carpetas, sin enlaces simbólicos."
-            case .occupiedOutput: "El archivo de salida ya existe."
-            case .tooLongName: "El nombre de archivo excede el tamaño permitido por el formato ZIP."
+            case .invalidPath: "The folder contains a path that is not safe to export."
+            case .unsupportedFile: "Exporting only supports regular files and folders, without symbolic links."
+            case .occupiedOutput: "The output file already exists."
+            case .tooLongName: "The filename exceeds the size allowed by the ZIP format."
             }
         }
     }

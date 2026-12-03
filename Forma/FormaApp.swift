@@ -21,8 +21,8 @@ struct FormaApp: App {
                 if hostedUnitTests {
                     VStack(spacing: 18) {
                         ProgressView()
-                        Text("Comprobando Forma").font(.title2.bold())
-                        Text("Mantén esta pantalla abierta mientras terminan las pruebas.")
+                        Text("Testing Forma").font(.title2.bold())
+                        Text("Keep this screen open while tests are running.")
                             .multilineTextAlignment(.center).foregroundStyle(.secondary)
                     }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(FormaStyle.background)
@@ -30,7 +30,7 @@ struct FormaApp: App {
                     LibraryView().environmentObject(store)
                         .task { await GaussianJobRegistry.shared.recoverRunningJobs() }
                 }
-            }.preferredColorScheme(.dark).tint(FormaStyle.accent)
+            }.tint(FormaStyle.accent)
         }
     }
 }

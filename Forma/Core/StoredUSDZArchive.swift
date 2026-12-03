@@ -21,14 +21,14 @@ struct StoredUSDZArchive {
         case invalidArchive, unsupportedFeature(String), unsafePath, duplicatePath, occupiedOutput, invalidReplacement, checksumMismatch(String), sourceChanged
         var errorDescription: String? {
             switch self {
-            case .invalidArchive: "El USDZ está incompleto o su estructura ZIP no es válida. El original se conserva."
-            case .unsupportedFeature(let feature): "Este USDZ utiliza una función no compatible: \(feature). El original se conserva."
-            case .unsafePath: "El USDZ contiene una ruta o un enlace que no se puede extraer con seguridad."
-            case .duplicatePath: "El USDZ contiene nombres duplicados o rutas que se superponen."
-            case .occupiedOutput: "El destino ya existe; no se reemplazó ningún archivo."
-            case .invalidReplacement: "Una textura de reemplazo no corresponde a un archivo regular del USDZ."
-            case .checksumMismatch(let name): "La comprobación CRC del archivo \(name) falló. El original se conserva."
-            case .sourceChanged: "Un archivo cambió durante el procesamiento; el resultado no se publicó."
+            case .invalidArchive: "The USDZ is incomplete or its ZIP structure is invalid. The original is preserved."
+            case .unsupportedFeature(let feature): "This USDZ uses a non-compatible function: \(feature) . The original is preserved."
+            case .unsafePath: "The USDZ contains a route or link that cannot be removed safely."
+            case .duplicatePath: "USDZ contains duplicate names or overlapping routes."
+            case .occupiedOutput: "The destination already exists; no file was replaced."
+            case .invalidReplacement: "A replacement texture does not correspond to a regular USDZ file."
+            case .checksumMismatch(let name): "CRC check of file \(name) failed. Original is preserved."
+            case .sourceChanged: "A file changed during processing; the result was not published."
             }
         }
     }
@@ -250,7 +250,7 @@ struct StoredUSDZArchive {
         }
         guard let endIndex else { throw ArchiveError.invalidArchive }
         let end = tail.subdata(in: endIndex..<tail.count), endOffset = bytes - UInt64(tailSize) + UInt64(endIndex)
-        guard try u16(end, 4) == 0, try u16(end, 6) == 0, try u16(end, 8) == u16(end, 10) else { throw ArchiveError.unsupportedFeature("ZIP dividido en varios discos") }
+        guard try u16(end, 4) == 0, try u16(end, 6) == 0, try u16(end, 8) == u16(end, 10) else { throw ArchiveError.unsupportedFeature("ZIP divided into multiple disks") }
         var count = UInt64(try u16(end, 10)), directorySize = UInt64(try u32(end, 12)), directoryOffset = UInt64(try u32(end, 16))
         var directoryEnd = endOffset
         if count == UInt64(UInt16.max) || directorySize == UInt64(UInt32.max) || directoryOffset == UInt64(UInt32.max) {
@@ -297,7 +297,7 @@ struct StoredUSDZArchive {
         guard UInt64(records.count) == count else { throw ArchiveError.invalidArchive }
         records.sort { $0.localOffset < $1.localOffset }
         guard records.first?.localOffset == 0, let first = records.first,
-              ["usd", "usda", "usdc"].contains((first.entry.name as NSString).pathExtension.lowercased()) else { throw ArchiveError.unsupportedFeature("el primer miembro no es una capa USD") }
+              ["usd", "usda", "usdc"].contains((first.entry.name as NSString).pathExtension.lowercased()) else { throw ArchiveError.unsupportedFeature("the first member is not a USD layer") }
         let files = Set(records.filter { !$0.entry.isDirectory }.map { filePath($0.entry.name) })
         for record in records {
             var parts = filePath(record.entry.name).split(separator: "/"); parts.removeLast()
@@ -355,9 +355,9 @@ struct StoredUSDZArchive {
     private static func take64(_ data: inout Data) throws -> UInt64 { let value = try u64(data, 0); data = data.subdata(in: 8..<data.count); return value }
     private static func take32(_ data: inout Data) throws -> UInt32 { let value = try u32(data, 0); data = data.subdata(in: 4..<data.count); return value }
     private static func validateFlags(_ flags: UInt16, method: UInt16) throws {
-        guard method == 0 else { throw ArchiveError.unsupportedFeature("compresión ZIP (método \(method))") }
+        guard method == 0 else { throw ArchiveError.unsupportedFeature("ZIP compression (method \(method))") }
         guard flags & 0x0041 == 0 else { throw ArchiveError.unsupportedFeature("cifrado ZIP") }
-        guard flags & ~UInt16(0x0808) == 0 else { throw ArchiveError.unsupportedFeature("opciones ZIP no admitidas") }
+        guard flags & ~UInt16(0x0808) == 0 else { throw ArchiveError.unsupportedFeature("ZIP options not supported") }
     }
     private func assertSourceUnchanged() throws { guard try Self.regularIdentity(url) == identity else { throw ArchiveError.sourceChanged } }
     private static func regularIdentity(_ url: URL) throws -> Identity {

@@ -16,28 +16,28 @@ final class LocalAIModelStore: ObservableObject {
     init(root: URL) {
         directory = root.appendingPathComponent("Models", isDirectory: true)
         let url = directory.appendingPathComponent(standardName, isDirectory: true)
-        if FileManager.default.fileExists(atPath: url.path) { modelURL = url; status = "Real-ESRGAN local listo" }
-        else { status = "Falta instalar el modelo local (descarga única de 2,3 MB)." }
+        if FileManager.default.fileExists(atPath: url.path) { modelURL = url; status = "Real-ESRGAN local ready" }
+        else { status = "Install the local model (one-stop download 2.3 MB)." }
     }
 
     func install() {
         guard !isInstalling else { return }
-        isInstalling = true; status = "Descargando modelo de restauración…"
+        isInstalling = true; status = "Downloading restoration model…"
         installation = Task {
             defer { isInstalling = false; installation = nil }
             do {
                 let (download, response) = try await URLSession.shared.download(from: archiveURL)
                 defer { try? FileManager.default.removeItem(at: download) }
                 guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-                    throw RGBDDatasetError.invalid("No se pudo descargar el modelo. Puedes reintentar.")
+                    throw RGBDDatasetError.invalid("Could not download model. You can try again.")
                 }
                 let expected = archiveHash, destination = directory, name = standardName
-                status = "Verificando y guardando modelo local…"
+                status = "Checking and saving local model…"
                 let installed = try await Task.detached(priority: .userInitiated) {
                     try Task.checkCancellation()
                     let data = try Data(contentsOf: download)
                     guard SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == expected else {
-                        throw RGBDDatasetError.invalid("La descarga no coincide con el modelo verificado.")
+                        throw RGBDDatasetError.invalid("The download does not match the verified model.")
                     }
                     let fm = FileManager.default
                     try fm.createDirectory(at: destination, withIntermediateDirectories: true)
@@ -49,16 +49,16 @@ final class LocalAIModelStore: ObservableObject {
                     process.standardOutput = FileHandle.nullDevice; process.standardError = FileHandle.nullDevice
                     try process.run(); process.waitUntilExit()
                     try Task.checkCancellation()
-                    guard process.terminationStatus == 0 else { throw RGBDDatasetError.invalid("No se pudo extraer el modelo.") }
+                    guard process.terminationStatus == 0 else { throw RGBDDatasetError.invalid("The model could not be extracted.") }
                     let source = stage.appendingPathComponent(name)
                     guard fm.fileExists(atPath: source.appendingPathComponent("Manifest.json").path) else {
-                        throw RGBDDatasetError.invalid("El paquete descargado no contiene el modelo esperado.")
+                        throw RGBDDatasetError.invalid("The downloaded package does not contain the expected model.")
                     }
                     let final = destination.appendingPathComponent(name)
                     if !fm.fileExists(atPath: final.path) { try fm.moveItem(at: source, to: final) }
                     return final
                 }.value
-                modelURL = installed; status = "Real-ESRGAN local listo · sin conexión para procesar"
+                modelURL = installed; status = "Real-ESRGAN local ready · offline to process"
             } catch { status = error.localizedDescription }
         }
     }

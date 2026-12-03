@@ -10,9 +10,9 @@ enum DesktopPreviewMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .geometry: return "Geometría nativa"
-        case .adaptive: return "Textura ligera"
-        case .original: return "Textura original"
+        case .geometry: return "Native geometry"
+        case .adaptive: return "Lightweight Texture"
+        case .original: return "Original Texture"
         }
     }
 }
@@ -54,12 +54,12 @@ struct DesktopModelViewer: NSViewRepresentable {
         var showsDiagnostics = false
         func attach(_ view: SCNView) {
             self.view = view
-            let label = NSTextField(labelWithString: "Preparando visor…")
+            let label = NSTextField(labelWithString: "Preparing Viewer…")
             label.textColor = .white; label.backgroundColor = .black; label.drawsBackground = true
             label.maximumNumberOfLines = 4; label.lineBreakMode = .byWordWrapping
             label.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(label)
-            let reset = NSButton(title: "Reencuadrar", target: self, action: #selector(reframe))
+            let reset = NSButton(title: "Reframe", target: self, action: #selector(reframe))
             reset.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(reset)
             NSLayoutConstraint.activate([label.topAnchor.constraint(equalTo: view.topAnchor, constant: 12), label.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
@@ -82,7 +82,7 @@ struct DesktopModelViewer: NSViewRepresentable {
         func load(meshURL: URL, modelURL: URL, mode: DesktopPreviewMode) {
             let newKey = modelURL.path + mode.rawValue
             guard newKey != key else { return }
-            key = newKey; stop(); view?.scene = nil; label?.stringValue = "Preparando \(mode.title.lowercased())…"
+            key = newKey; stop(); view?.scene = nil; label?.stringValue = "Preparing \(mode.title.lowercased())…"
             let worker = Task.detached(priority: .userInitiated) { try Self.prepare(meshURL: meshURL, modelURL: modelURL, mode: mode) }
             task = Task {
                 do {
@@ -97,12 +97,12 @@ struct DesktopModelViewer: NSViewRepresentable {
                     let counter = FrameCounter(contentRadius: prepared.contentRadius, activity: (view as? InteractionSCNView)?.interaction) { [weak self] measured in
                         Task { @MainActor in
                             self?.label?.stringValue = self?.showsDiagnostics == true
-                                ? (measured.map { String(format: "Render: %.1f llamadas/s · %@", $0, mode.title) } ?? "Render en reposo · \(mode.title)")
-                                : mode.title + " · gira y amplía"
+                                ? (measured.map { String(format: "Render: %.1f calls/s · %@", $0, mode.title) } ?? "Render at rest · \(mode.title)")
+                                : mode.title + " · spins and enlarges"
                         }
                     }
                     self.counter = counter; view?.delegate = counter
-                    label?.stringValue = mode.title + " · gira y amplía"
+                    label?.stringValue = mode.title + " · spins and enlarges"
                 } catch { if key == newKey { label?.stringValue = error.localizedDescription } }
             }
         }
@@ -170,17 +170,17 @@ struct DesktopModelViewer: NSViewRepresentable {
                                   let thumbnail = CGImageSourceCreateThumbnailAtIndex(image, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
                                     kCGImageSourceThumbnailMaxPixelSize: max(1, Int(Double(max(width,height))*scale)), kCGImageSourceCreateThumbnailWithTransform: false] as CFDictionary),
                                   let encoder = CGImageDestinationCreateWithURL(output as CFURL, UTType.png.identifier as CFString, 1, nil) else {
-                                throw RGBDDatasetError.invalid("No se pudo preparar una textura de pantalla.")
+                                throw RGBDDatasetError.invalid("Could not prepare a screen texture.")
                             }
                             CGImageDestinationAddImage(encoder, thumbnail, nil)
-                            guard CGImageDestinationFinalize(encoder) else { throw RGBDDatasetError.invalid("No se pudo escribir una textura de pantalla.") }
+                            guard CGImageDestinationFinalize(encoder) else { throw RGBDDatasetError.invalid("Could not write a screen texture.") }
                         }
                     }
                     importURL = directory.appendingPathComponent(modelURL.lastPathComponent)
                 }
                 guard let imported = SCNSceneSource(url: importURL)?.scene(options: [.convertToYUp: true], statusHandler: { _, _, _, abort in
                     if Task.isCancelled { abort.pointee = true }
-                }) else { throw RGBDDatasetError.invalid("SceneKit no pudo abrir el modelo.") }
+                }) else { throw RGBDDatasetError.invalid("SceneKit couldn't open the model.") }
                 scene = imported
                 _ = try ImportedMeshBatching.consolidate(in: scene, checkCancellation: { try Task.checkCancellation() })
                 let textureBase = importURL.deletingLastPathComponent()
@@ -209,14 +209,14 @@ struct DesktopModelViewer: NSViewRepresentable {
             let extent = high-low, largest = max(extent.x,max(extent.y,extent.z))
             guard [low.x,low.y,low.z,high.x,high.y,high.z].allSatisfy(\.isFinite),
                   extent.x >= 0, extent.y >= 0, extent.z >= 0, largest.isFinite, largest > 0 else {
-                throw RGBDDatasetError.invalid("La malla no tiene dimensiones visibles.")
+                throw RGBDDatasetError.invalid("The mesh has no visible dimensions.")
             }
             let scale = 2.4/largest
             let center = low*0.5 + high*0.5
             let offset = -center*scale
             guard Float(scale).isFinite, Float(scale) > 0,
                   [offset.x,offset.y,offset.z].allSatisfy({ Float($0).isFinite }) else {
-                throw RGBDDatasetError.invalid("Las dimensiones de la malla no permiten preparar una cámara finita.")
+                throw RGBDDatasetError.invalid("The mesh dimensions do not allow preparing a finite camera.")
             }
             let contentRadius = simd_length(extent*scale)*0.5
             let wrapper = SCNNode()

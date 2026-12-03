@@ -3,6 +3,16 @@ import simd
 import CoreVideo
 import ImageIO
 
+enum RGBDDatasetError: LocalizedError {
+    case invalid(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalid(let message): message
+        }
+    }
+}
+
 /// Native sensor raster: image origin top-left; ARKit camera looks along -Z, +Y up.
 /// Matrices are column-major. Intrinsics are expressed in the saved image's pixels.
 struct RGBDFrameRecord: Codable, Sendable, Identifiable {

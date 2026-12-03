@@ -106,9 +106,12 @@ def fixture(root):
 
 
 def instrument(source, maximum_faces):
-    if source.count('        let faces = faceGeometry(mesh)') != 1:
+    face_anchors = ('        let faces = faceGeometry(mesh)', '        let faces = try faceGeometry(mesh)')
+    matches = [anchor for anchor in face_anchors if source.count(anchor) == 1]
+    if len(matches) != 1:
         raise ValueError('Baker instrumentation anchor changed')
-    source = source.replace('        let faces = faceGeometry(mesh)', '''        let faces = faceGeometry(mesh)
+    anchor = matches[0]
+    source = source.replace(anchor, anchor + '''
         let benchmarkFaces: [Int]
         if faces.count <= MAXIMUM_FACES { benchmarkFaces = Array(faces.indices) }
         else {
@@ -122,9 +125,14 @@ def instrument(source, maximum_faces):
     if source.count('            for faceIndex in faces.indices {') != 1:
         raise ValueError('Selection loop anchor changed')
     source = source.replace('            for faceIndex in faces.indices {', '            for faceIndex in benchmarkFaces {')
-    anchor = '        let usedFrames = Set(assignments.filter { $0 >= 0 }).sorted()'
-    if source.count(anchor) != 1:
+    stop_anchors = (
+        '        let usedFrames = Set(assignments.filter { $0 >= 0 }).sorted()',
+        '        let usedFrames = Set(assignments.lazy.filter { $0 >= 0 }).sorted()',
+    )
+    matches = [anchor for anchor in stop_anchors if source.count(anchor) == 1]
+    if len(matches) != 1:
         raise ValueError('Diagnostic stop anchor changed')
+    anchor = matches[0]
     return source.replace(anchor, DIAGNOSTICS + '\n' + anchor)
 
 
@@ -136,8 +144,9 @@ def run(repo, source, label, root, mesh, dataset, maximum_faces):
     main = build / 'main.swift'
     main.write_text(PROBE)
     executable = build / 'probe'
-    common = ['ScanModels.swift', 'RGBDDataset.swift', 'ProcessingControl.swift', 'TextureChartBuilder.swift',
-              'TextureAtlasBuilder.swift', 'PhotometricHarmonizer.swift']
+    common = ['ScanModels.swift', 'RGBDDataset.swift', 'LiDARQualitySettings.swift', 'MeshPlanarDenoiser.swift',
+              'ProcessingControl.swift', 'TextureChartBuilder.swift', 'TextureAtlasBuilder.swift',
+              'PhotometricHarmonizer.swift']
     command = ['xcrun', 'swiftc', '-O', '-parse-as-library', '-target', 'arm64-apple-macos15.0']
     command += [str(repo / 'Forma/Core' / name) for name in common] + [str(copy), str(main), '-o', str(executable)]
     with (build / 'compile.log').open('w') as log:

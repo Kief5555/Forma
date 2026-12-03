@@ -42,12 +42,12 @@ enum LocalAITextureEnhancer {
                     progress: @Sendable (String, Double) -> Void = { _, _ in }) throws -> Report {
         try ProcessingControl.withControl(control) {
             let start = ProcessInfo.processInfo.systemUptime
-            guard strength.isFinite, (0...1).contains(strength) else { throw invalid("La intensidad debe estar entre 0 y 1.") }
+            guard strength.isFinite, (0...1).contains(strength) else { throw invalid("The intensity must be between 0 and 1.") }
             let fm = FileManager.default
-            guard !fm.fileExists(atPath: output.path) else { throw invalid("La copia de salida ya existe.") }
+            guard !fm.fileExists(atPath: output.path) else { throw invalid("The output copy already exists.") }
             let inventory = try preparedInput?.inventory ?? TextureAssetInventory.load(modelURL: package.appendingPathComponent("modelo.obj"))
             let modelRelativePath = preparedInput?.modelRelativePath ?? "modelo.obj"
-            guard ScanStore.safeRelativePath(modelRelativePath) else { throw invalid("Ruta de modelo inválida.") }
+            guard ScanStore.safeRelativePath(modelRelativePath) else { throw invalid("Invalid model path.") }
             try ProcessingControl.checkpoint()
             try pacing?()
             let runner = try Runner(modelURL: modelURL, cpuOnly: cpuOnly)
@@ -66,7 +66,7 @@ enum LocalAITextureEnhancer {
             let firstAsset = cache?.state.nextAssetIndex ?? 0
             let previousSeconds = report.totalSeconds
             if firstAsset > 0 {
-                progress("Continuando desde \(firstAsset) texturas guardadas", Double(firstAsset) / Double(max(1, inventory.assets.count)))
+                progress("Continuing from \(firstAsset) stored textures", Double(firstAsset) / Double(max(1, inventory.assets.count)))
             }
             for (index, asset) in inventory.assets.enumerated() {
                 guard index >= firstAsset else { continue }
@@ -80,7 +80,7 @@ enum LocalAITextureEnhancer {
                           let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCache: false] as CFDictionary),
                           image.bitsPerComponent <= 8, image.colorSpace?.name == CGColorSpace.sRGB else {
                         report.skippedTextureCount += 1
-                        report.skippedReasons.append(asset.relativePath + ": se conserva original (necesita PNG sRGB de 8 bits e intensidad positiva)")
+                        report.skippedReasons.append(asset.relativePath + ": original preserved (requires 8-bit PNG sRGB and positive intensity)")
                         return
                     }
                     let width = asset.width, height = asset.height
@@ -95,7 +95,7 @@ enum LocalAITextureEnhancer {
                     report.eligiblePixels += eligible
                     guard eligible > 0 else {
                         report.skippedTextureCount += 1
-                        report.skippedReasons.append(asset.relativePath + ": sin interior UV seguro; isla/gutters originales intactos")
+                        report.skippedReasons.append(asset.relativePath + ": no secure UV interior; original island/gutters intact")
                         return
                     }
                     let regions = try islands(mask, width: width, height: height)
@@ -106,7 +106,7 @@ enum LocalAITextureEnhancer {
                     let pages = try pack(jobs, side: runner.side, halo: runner.halo)
                     for (pageIndex, page) in pages.enumerated() {
                         defer {
-                            progress("IA local: \(asset.relativePath) · bloque \(pageIndex + 1)/\(pages.count)",
+                            progress("Local AI: \(asset.relativePath) · block \(pageIndex + 1) / \(pages.count)",
                                 (Double(index) + Double(pageIndex + 1) / Double(pages.count)) / Double(max(1, inventory.assets.count)))
                         }
                         try ProcessingControl.checkpoint()
@@ -124,7 +124,7 @@ enum LocalAITextureEnhancer {
                                 try ProcessingControl.checkpoint()
                                 guard let restored = prediction.featureValue(for: runner.outputName)?.multiArrayValue,
                                       restored.shape.map(\.intValue) == [1, 3, runner.side * runner.scale, runner.side * runner.scale] else {
-                                    throw invalid("El modelo produjo una imagen con dimensiones incompatibles.")
+                                    throw invalid("The model produced an image with incompatible dimensions.")
                                 }
                                 let sampler = try Sampler(restored)
                                 try withExtendedLifetime(restored) {
@@ -143,7 +143,7 @@ enum LocalAITextureEnhancer {
                                                     x: (placement.x + column - patch.x + runner.halo) * runner.scale + sx,
                                                     y: (placement.y + row - patch.y + runner.halo) * runner.scale + sy)
                                             } }
-                                            guard sum.isFinite else { throw invalid("El modelo produjo colores no finitos.") }
+                                            guard sum.isFinite else { throw invalid("The model produced non-finite colors.") }
                                             let value = max(0, min(1, Double(sum) / Double(runner.scale * runner.scale)))
                                             let old = Double(original[offset + channel])
                                             let amount = strength * Double(weights[row * width + column]) / 2
@@ -163,7 +163,7 @@ enum LocalAITextureEnhancer {
                     for pixel in mask.indices where weights[pixel] == 0 {
                         let offset = pixel * 4
                         guard rgba[offset..<(offset + 4)].elementsEqual(original[offset..<(offset + 4)]) else {
-                            throw invalid("La restauración intentó cambiar un margen protegido.")
+                            throw invalid("The restoration tried to change a protected margin.")
                         }
                     }
                     let relativeRoot = preparedInput == nil
@@ -178,7 +178,7 @@ enum LocalAITextureEnhancer {
                 if let cache {
                     report.totalSeconds = previousSeconds + ProcessInfo.processInfo.systemUptime - start
                     try cache.commitAsset(index: index, report: report)
-                    progress("IA local: \(asset.relativePath) · avance guardado", Double(index + 1) / Double(max(1, inventory.assets.count)))
+                    progress("Local AI: \(asset.relativePath) · progress saved", Double(index + 1) / Double(max(1, inventory.assets.count)))
                 }
                 try pacing?()
             }
@@ -199,7 +199,7 @@ enum LocalAITextureEnhancer {
             } else {
                 try fm.moveItem(at: staging, to: output)
             }
-            progress("Copia derivada de texturas guardada; originales conservados", 1)
+            progress("Copy derived from stored textures; preserved originals", 1)
             return report
         }
     }
@@ -240,7 +240,7 @@ enum LocalAITextureEnhancer {
             // /var and /private/var spellings. Never compare only one normalized side.
             if FileManager.default.fileExists(atPath: directory.path) {
                 guard try directory.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else {
-                    throw Self.incompatible("la carpeta de avance es un enlace simbólico")
+                    throw Self.incompatible("the advance folder is a symbolic link")
                 }
             }
             let checkpointRoot = directory.resolvingSymlinksInPath().standardizedFileURL
@@ -253,22 +253,22 @@ enum LocalAITextureEnhancer {
                 return ap == bp || ap.hasPrefix(bp + "/") || bp.hasPrefix(ap + "/")
             }
             guard !overlaps(directory, source), !overlaps(directory, output), !overlaps(source, output) else {
-                throw invalid("El avance de IA, la entrada y la salida necesitan carpetas separadas.")
+                throw invalid("The advance of AI, input and output need separate folders.")
             }
             let sourceFiles = try Self.records(in: source, pacing: pacing)
             let root = source.standardizedFileURL.path + "/"
             let assetPaths = try inventory.assets.map { asset -> String in
                 let path = asset.url.standardizedFileURL.path
-                guard path.hasPrefix(root) else { throw invalid("Una textura no pertenece a la captura original.") }
+                guard path.hasPrefix(root) else { throw invalid("A texture does not belong to the original capture.") }
                 return String(path.dropFirst(root.count))
             }
             let stateURL = checkpointRoot.appendingPathComponent("checkpoint.json")
             if fm.fileExists(atPath: checkpointRoot.path) {
                 let values = try checkpointRoot.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-                guard values.isDirectory == true, values.isSymbolicLink != true else { throw Self.incompatible("carpeta no válida") }
+                guard values.isDirectory == true, values.isSymbolicLink != true else { throw Self.incompatible("Invalid folder") }
                 let names = try fm.contentsOfDirectory(atPath: checkpointRoot.path)
                 guard names.allSatisfy({ $0 == "checkpoint.json" || $0 == "package" }) else {
-                    throw Self.incompatible("la carpeta contiene archivos ajenos")
+                    throw Self.incompatible("folder contains other files")
                 }
                 if names.isEmpty {
                     state = State(strength: strength, modelFingerprint: modelFingerprint, sourceFiles: sourceFiles,
@@ -276,10 +276,10 @@ enum LocalAITextureEnhancer {
                 } else {
                     let metadata = try stateURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
                     guard metadata.isRegularFile == true, metadata.isSymbolicLink != true else {
-                        throw Self.incompatible("el estado guardado no es un archivo regular")
+                        throw Self.incompatible("saved status is not a regular file")
                     }
                     guard let data = try? Data(contentsOf: stateURL), let stored = try? JSONDecoder().decode(State.self, from: data) else {
-                        throw Self.incompatible("no se pudo leer el estado guardado")
+                        throw Self.incompatible("could not read saved state")
                     }
                     guard stored.schema == 1, stored.strength == strength, stored.modelFingerprint == modelFingerprint,
                           stored.sourceFiles == sourceFiles, stored.assetPaths == assetPaths,
@@ -287,7 +287,7 @@ enum LocalAITextureEnhancer {
                           stored.completedAssets.count == stored.nextAssetIndex,
                           stored.completedAssets.map(\.path) == Array(assetPaths.prefix(stored.nextAssetIndex)),
                           stored.copiedAllSources || stored.nextAssetIndex == 0 else {
-                        throw Self.incompatible("cambiaron las fuentes, el modelo, la intensidad o la lista de texturas")
+                        throw Self.incompatible("changed the source files, model, intensity or list of textures")
                     }
                     state = stored
                 }
@@ -318,14 +318,14 @@ enum LocalAITextureEnhancer {
             } else {
                 do { try validatePackage(repairUnfinishedTextures: true) }
                 catch is CancellationError { throw CancellationError() }
-                catch { throw Self.incompatible("no se pudo verificar el paquete guardado: \(error.localizedDescription)") }
+                catch { throw Self.incompatible("Could not verify saved package: \(error.localizedDescription)") }
             }
             return packageURL
         }
 
         func commitAsset(index: Int, report: Report) throws {
             try ProcessingControl.checkpoint()
-            guard index == state.nextAssetIndex, index < state.assetPaths.count else { throw Self.incompatible("cursor de textura no válido") }
+            guard index == state.nextAssetIndex, index < state.assetPaths.count else { throw Self.incompatible("Invalid texture cursor") }
             let path = state.assetPaths[index], file = packageURL.appendingPathComponent(path)
             try rejectSymlink(file)
             try synchronize(file)
@@ -338,9 +338,9 @@ enum LocalAITextureEnhancer {
         }
 
         func validateForPublication() throws {
-            guard state.nextAssetIndex == state.assetPaths.count else { throw Self.incompatible("faltan texturas por completar") }
+            guard state.nextAssetIndex == state.assetPaths.count else { throw Self.incompatible("missing textures to complete") }
             guard try Self.records(in: source, pacing: pacing) == state.sourceFiles else {
-                throw Self.incompatible("las fuentes cambiaron durante el procesamiento")
+                throw Self.incompatible("sources changed during processing")
             }
             try validatePackage(repairUnfinishedTextures: false)
         }
@@ -350,7 +350,7 @@ enum LocalAITextureEnhancer {
             let inventory = try CooperativeFileIO.inventory(packageURL)
             let expected = Set(state.sourceFiles.map(\.path))
             guard inventory.allSatisfy({ expected.contains($0.name) || $0.name == "ia-local.json" }) else {
-                throw Self.incompatible("el paquete guardado contiene archivos ajenos")
+                throw Self.incompatible("saved package contains other files")
             }
             let completed = Dictionary(uniqueKeysWithValues: state.completedAssets.map { ($0.path, $0) })
             let unfinished = Set(state.assetPaths.dropFirst(state.nextAssetIndex))
@@ -370,28 +370,28 @@ enum LocalAITextureEnhancer {
                 let actual = try Self.record(path: original.path, at: file, pacing: pacing)
                 if original.path == "ia-local.json" { continue } // Regenerated before every publication.
                 guard actual == (completed[original.path] ?? original) else {
-                    throw Self.incompatible("falló la integridad de \(original.path)")
+                    throw Self.incompatible("the integrity of \(original.path) failed")
                 }
             }
         }
 
         private func rejectSymlink(_ url: URL) throws {
             guard try directory.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else {
-                throw Self.incompatible("la carpeta de avance es un enlace simbólico")
+                throw Self.incompatible("the advance folder is a symbolic link")
             }
             var current = directory
             let rootComponents = directory.pathComponents, components = url.pathComponents
-            guard components.starts(with: rootComponents) else { throw Self.incompatible("ruta fuera de la carpeta de avance") }
+            guard components.starts(with: rootComponents) else { throw Self.incompatible("path out of the forward folder") }
             for component in components.dropFirst(rootComponents.count) {
-                guard component != ".", component != ".." else { throw Self.incompatible("componente de ruta no válido") }
+                guard component != ".", component != ".." else { throw Self.incompatible("Invalid path component") }
                 current.appendPathComponent(component)
-                guard try current.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else { throw Self.incompatible("enlace simbólico") }
+                guard try current.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else { throw Self.incompatible("symbolic link") }
             }
             // Only after checking the original components may canonical paths be
             // compared; resolving first would conceal an in-package symlink.
             let root = directory.resolvingSymlinksInPath().standardizedFileURL.path
             let candidate = url.resolvingSymlinksInPath().standardizedFileURL.path
-            guard candidate == root || candidate.hasPrefix(root + "/") else { throw Self.incompatible("ruta fuera de la carpeta de avance") }
+            guard candidate == root || candidate.hasPrefix(root + "/") else { throw Self.incompatible("path out of the forward folder") }
         }
 
         private static func records(in root: URL, pacing: (@Sendable () throws -> Void)?) throws -> [FileRecord] {
@@ -399,9 +399,9 @@ enum LocalAITextureEnhancer {
         }
         private static func record(path: String, at file: URL, pacing: (@Sendable () throws -> Void)?) throws -> FileRecord {
             let values = try file.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
-            guard values.isSymbolicLink != true else { throw incompatible("enlace simbólico") }
+            guard values.isSymbolicLink != true else { throw incompatible("symbolic link") }
             if values.isDirectory == true { return FileRecord(path: path, bytes: 0, directory: true, sha256: "") }
-            guard values.isRegularFile == true else { throw incompatible("archivo no regular") }
+            guard values.isRegularFile == true else { throw incompatible("non-regular file") }
             var hash = SHA256()
             try CooperativeFileIO.readChunks(file) { bytes in
                 try pacing?()
@@ -423,7 +423,7 @@ enum LocalAITextureEnhancer {
             try handle.synchronize()
         }
         private static func incompatible(_ detail: String) -> NSError {
-            invalid("El avance guardado de IA no es compatible: \(detail). Conserva el original; usa Reiniciar para crear otro avance.")
+            invalid("The saved AI checkpoint is incompatible: \(detail) . Keep the original; use Reset to start a new restoration.")
         }
     }
 
@@ -439,7 +439,7 @@ enum LocalAITextureEnhancer {
         init(modelURL: URL, cpuOnly: Bool = false) throws {
             try ProcessingControl.checkpoint()
             guard ["mlmodel", "mlpackage", "mlmodelc"].contains(modelURL.pathExtension.lowercased()) else {
-                throw invalid("Selecciona un modelo Core ML (.mlmodel, .mlpackage o .mlmodelc).")
+                throw invalid("Select a Core ML model (.mlmodel, .mlpackage or .mlmodelc).")
             }
             let compiledURL: URL
             let temporaryWorkspace: URL?
@@ -466,11 +466,11 @@ enum LocalAITextureEnhancer {
                   outShape.count == 4, outShape[0] == 1, outShape[1] == 3,
                   outShape[2] > 0, outShape[3] > 0, outShape[2] % shape[2] == 0,
                   outShape[3] / shape[3] == outShape[2] / shape[2] else {
-                throw invalid("El modelo debe recibir y producir RGB NCHW [1,3,H,W], con tamaño fijo y escala entera. No se adivina la normalización.")
+                throw invalid("The model must receive and produce RGB NCHW [1,3,H,W], with fixed size and whole scale. Normalization is not guessed.")
             }
             inputName = input.key; outputName = output.key; side = shape[2]; scale = outShape[2] / shape[2]
             // This profile is deliberately explicit: RGB [0,1], SRVGG local support <=40.
-            guard side == 522, scale == 4 else { throw invalid("Este perfil validado necesita RGB [0,1], 522→2088 y halo de 40 píxeles (RealESRGAN general_x4v3).") }
+            guard side == 522, scale == 4 else { throw invalid("This validated profile needs RGB values in [0,1], 522→2088 and 40-pixel halo (RealESRGAN general_x4v3).") }
             var hash = SHA256()
             if modelURL.pathExtension.lowercased() == "mlmodel" {
                 hash.update(data: Data(try IntegrityManifest.digest(modelURL).utf8))
@@ -530,7 +530,7 @@ enum LocalAITextureEnhancer {
                         }
                     }
                 }
-                guard !queue.isEmpty else { throw invalid("Una isla UV no contiene muestras para su contexto.") }
+                guard !queue.isEmpty else { throw invalid("A UV island does not contain samples for its context.") }
                 var next = 0
                 while next < queue.count {
                     if next & 8191 == 0 { try ProcessingControl.checkpoint() }
@@ -611,7 +611,7 @@ enum LocalAITextureEnhancer {
         for patch in ordered {
             try ProcessingControl.checkpoint()
             let w = patch.width+halo*2, h = patch.height+halo*2
-            guard w <= side, h <= side else { throw invalid("Un parche excede el tamaño de entrada del modelo.") }
+            guard w <= side, h <= side else { throw invalid("A patch exceeds the input size of the model.") }
             if x+w > side { x = 0; y += rowHeight; rowHeight = 0 }
             if y+h > side { pages.append(page); page = []; x = 0; y = 0; rowHeight = 0 }
             page.append(Placement(patch:patch,x:x,y:y)); x += w; rowHeight = max(rowHeight,h)
@@ -626,7 +626,7 @@ enum LocalAITextureEnhancer {
         let channelStride: Int, rowStride: Int, columnStride: Int
         let type: MLMultiArrayDataType
         init(_ array: MLMultiArray) throws {
-            guard [.float16, .float32, .double].contains(array.dataType) else { throw invalid("El modelo produjo un tipo numérico no compatible.") }
+            guard [.float16, .float32, .double].contains(array.dataType) else { throw invalid("The model produced a non-compatible numerical type.") }
             self.array = array
             data = array.dataPointer
             let strides = array.strides.map(\.intValue)
@@ -748,7 +748,7 @@ enum LocalAITextureEnhancer {
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
         try pixels.withUnsafeMutableBytes { bytes in
             guard let space = CGColorSpace(name: CGColorSpace.sRGB), let context = CGContext(data: bytes.baseAddress, width: width, height: height,
-                bitsPerComponent: 8, bytesPerRow: width*4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw invalid("No se pudo decodificar el atlas.") }
+                bitsPerComponent: 8, bytesPerRow: width*4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw invalid("The atlas could not be decoded.") }
             context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         }
         return pixels
@@ -758,9 +758,9 @@ enum LocalAITextureEnhancer {
               let image = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width*4,
                 space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider, decode: nil,
                 shouldInterpolate: false, intent: .defaultIntent),
-              let encoder = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { throw invalid("No se pudo preparar el PNG derivado.") }
+              let encoder = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { throw invalid("The derivative PNG could not be prepared.") }
         CGImageDestinationAddImage(encoder, image, nil)
-        guard CGImageDestinationFinalize(encoder) else { throw invalid("No se pudo guardar el PNG derivado.") }
+        guard CGImageDestinationFinalize(encoder) else { throw invalid("Couldn’t save the generated PNG.") }
     }
     private static func invalid(_ message: String) -> NSError {
         NSError(domain: "FormaLocalAI", code: 1, userInfo: [NSLocalizedDescriptionKey: message])

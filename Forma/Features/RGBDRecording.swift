@@ -88,12 +88,12 @@ final class RGBDRecording {
         case busy, closed, invalidCalibration, imageEncoding, depthFormat, confidenceFormat
         var errorDescription: String? {
             switch self {
-            case .busy: return "Se está guardando otro fotograma. Espera a que termine la escritura."
-            case .closed: return "El conjunto de captura ya se ha cerrado."
-            case .invalidCalibration: return "La cámara no entregó una calibración válida para este fotograma."
-            case .imageEncoding: return "No se pudo guardar la imagen a su resolución original. Comprueba el espacio disponible."
-            case .depthFormat: return "El sensor entregó un formato de profundidad no compatible. No se ha inventado ni convertido su escala."
-            case .confidenceFormat: return "El sensor entregó un mapa de confianza no compatible."
+            case .busy: return "Another frame is being saved."
+            case .closed: return "The capture set is now closed."
+            case .invalidCalibration: return "The camera did not deliver a valid calibration for this frame."
+            case .imageEncoding: return "Could not save image to original resolution. Check available space."
+            case .depthFormat: return "The sensor delivered a non-compatible depth format. Its scale has not been invented or converted."
+            case .confidenceFormat: return "The sensor delivered a non-compatible trusted map."
             }
         }
     }

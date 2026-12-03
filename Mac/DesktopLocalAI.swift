@@ -5,7 +5,7 @@ import SwiftUI
 final class DesktopLocalAI: ObservableObject {
     @Published private(set) var busy = false
     @Published private(set) var progress = 0.0
-    @Published private(set) var state = "Listo para crear una copia con textura restaurada"
+    @Published private(set) var state = "Ready to create a restored textured copy"
     @Published private(set) var notice = ""
     @Published private(set) var pauseState: ProcessingControl.Phase = .running
     @Published private(set) var saved: ScanRecord?
@@ -45,31 +45,31 @@ final class DesktopLocalAI: ObservableObject {
         do {
             if let job = try DesktopLocalAIRecovery.load(root: root, sourceID: record.id) {
                 recoveryJob = job; strength = job.strength; progress = job.progress; hasRecoverableWork = true
-                state = job.state == .manualPaused ? "Pausa manual conservada" : "Trabajo IA conservado en esta Mac"
+                state = job.state == .manualPaused ? "Paused by user" : "AI work preserved on this Mac"
                 if job.state == .manualPaused { pauseState = .paused }
-                notice = job.error ?? "Se conserva la intensidad y el avance de las texturas completas."
+                notice = job.error ?? "The intensity and advance of the complete textures are preserved."
             }
         } catch {
             recoveryLoadFailed = true; notice = error.localizedDescription
-            state = "El trabajo conservado necesita revisión; sus archivos no se han borrado"
+            state = "The preserved work needs revision; your files have not been deleted"
             onIssue(notice)
         }
     }
 
     func start() {
         guard !busy, !recoveryLoadFailed, saved == nil, pendingResult == nil else { return }
-        guard let model = models.modelURL else { notice = "Falta el modelo local; instala los mismos pesos antes de continuar."; return }
+        guard let model = models.modelURL else { notice = "The local model is missing; install the same weights before continuing."; return }
         guard let source = library.modelURL(for: record), LocalAIModelRestoration.supports(source) else {
-            notice = "No se encuentra un OBJ o USDZ de la captura de origen. El trabajo se conserva."; return
+            notice = "No OBJ or USDZ of the original capture is found. The work is preserved."; return
         }
-        guard canStart() else { notice = "Espera a que termine el trabajo activo o resuelve su guardado pendiente antes de iniciar la IA."; return }
+        guard canStart() else { notice = "Wait for the active job to finish or resolve your pending save before starting the AI."; return }
         var job = recoveryJob ?? .init(id: UUID(), sourceID: record.id, strength: strength)
         strength = job.strength; job.state = .running; job.error = nil; job.updatedAt = Date()
         do { try DesktopLocalAIRecovery.save(job, root: root) }
         catch { notice = error.localizedDescription; return }
         recoveryJob = job; hasRecoverableWork = true
         busy = true; setBusy(true); progress = job.progress; notice = ""; revision = 0
-        pauseState = .running; state = "Preparando restaurador Core ML local…"
+        pauseState = .running; state = "Preparing Local Core ML Restorer…"
         let run = UUID(); generation = run
         let gate = ProcessingControl { [weak self] snapshot in
             Task { @MainActor in
@@ -126,8 +126,8 @@ final class DesktopLocalAI: ObservableObject {
                 let (report, reportURL, mesh) = try await withTaskCancellationHandler(operation: { try await worker.value }, onCancel: { gate.cancel(); worker.cancel() })
                 try Task.checkCancellation()
                 guard report.changedPixels > 0 else {
-                    state = "No se creó una copia sin cambios"
-                    notice = "Esta captura no tiene suficientes interiores de textura para aplicar el modelo sin cruzar sus costuras. El original se conserva."
+                    state = "No copy created unchanged"
+                    notice = "This capture does not have enough textured interiors to apply the model without crossing its seams. The original is preserved."
                     persistState(.stopped); return
                 }
                 let coverage = report.totalTexturePixels > 0 ? Double(report.eligiblePixels) / Double(report.totalTexturePixels) : 0
@@ -140,13 +140,13 @@ final class DesktopLocalAI: ObservableObject {
                     "localAIIslands": Double(report.islandCount)]) { _, new in new }
                 pendingResult = CaptureResult(mesh: mesh, modelURL: report.modelURL,
                     auxiliaryURLs: [reportURL, work.appendingPathComponent(DesktopLocalAIRecovery.metadataName)], mode: record.mode,
-                    duration: record.duration, note: "Restauración local de texturas con Real-ESRGAN y Core ML. Intensidad \(Int(amount*100)) %. Conserva geometría, UV y resolución nativa; la IA infiere apariencia, no añade mediciones. Bordes y costuras protegidos. Fotografías y captura de origen conservadas en \(record.id).",
+                    duration: record.duration, note: "Local texture restoration with Real-ESRGAN and Core ML. Intensity \(Int(amount*100)) %. Maintains geometry, UV and native resolution; AI infers appearance, does not add measurements. Protected edges and seams. Photographs and capture of origin preserved in \(record.id).",
                     cleanupDirectory: work, modelPackageURL: report.packageURL,
                     statistics: statistics, sourceScanID: record.id,
                     modelGeometryCounts: ModelGeometryCounts(vertexCount: record.vertexCount, faceCount: record.faceCount))
                 await savePending()
             } catch {
-                state = error is CancellationError ? "Detenido; texturas completas y original conservados" : "No se completó la restauración"
+                state = error is CancellationError ? "Stopped; preserved complete and original textures" : "Restoration not completed"
                 if !(error is CancellationError) { notice = error.localizedDescription }
                 persistState(error is CancellationError ? .stopped : .failed, error: error is CancellationError ? nil : error.localizedDescription)
                 if !(error is CancellationError) { onIssue(notice) }
@@ -185,10 +185,10 @@ final class DesktopLocalAI: ObservableObject {
     private func savePending() async {
         guard let result = pendingResult else { return }
         guard !library.isSaving, library.pendingCapture == nil || library.pendingCapture?.id == result.id else {
-            state = "Guardado pendiente"; persistState(.savePending)
-            notice = "Hay otro guardado pendiente. Esta copia con IA se conserva para reintentar después."; return
+            state = "Save Pending"; persistState(.savePending)
+            notice = "There is another pending save. This copy with AI is preserved to try again later."; return
         }
-        state = "Guardando copia de textura restaurada…"; isSavingOwnResult = true
+        state = "Saving restored texture copy…"; isSavingOwnResult = true
         savingRevision = 0
         let run = generation
         persistState(.saving)
@@ -202,10 +202,10 @@ final class DesktopLocalAI: ObservableObject {
             }
         }) {
             pendingResult = nil; self.saved = saved; onSave(saved)
-            state = "Copia con IA guardada"; progress = 1
+            state = "Copy with Saved AI"; progress = 1
             completeRecovery(saved)
         } else {
-            state = "Guardado pendiente"; notice = library.error ?? "El resultado sigue en la Mac y puede reintentarse."
+            state = "Save Pending"; notice = library.error ?? "The result is still on the Mac and can be retryed."
             persistState(Task.isCancelled ? .stopped : .savePending)
         }
     }
@@ -213,13 +213,13 @@ final class DesktopLocalAI: ObservableObject {
         guard var job = recoveryJob else { return }
         job.progress = min(1, max(job.progress, progress)); job.updatedAt = Date(); recoveryJob = job
         do { try DesktopLocalAIRecovery.save(job, root: root) }
-        catch { notice = "No se pudo actualizar el índice de avance: " + error.localizedDescription }
+        catch { notice = "Could not update progress index: " + error.localizedDescription }
     }
     private func persistState(_ state: DesktopLocalAIRecovery.State, error: String? = nil) {
         guard var job = recoveryJob else { return }
         job.state = state; job.progress = min(1, max(job.progress, progress)); job.error = error; job.updatedAt = Date(); recoveryJob = job
         do { try DesktopLocalAIRecovery.save(job, root: root) }
-        catch { notice = "Se conserva el workspace, pero no se pudo actualizar su índice: " + error.localizedDescription }
+        catch { notice = "Workspace is retained, but its index could not be updated: " + error.localizedDescription }
     }
     private func completeRecovery(_ saved: ScanRecord) {
         guard var job = recoveryJob else { return }
@@ -228,7 +228,7 @@ final class DesktopLocalAI: ObservableObject {
             try DesktopLocalAIRecovery.save(job, root: root)
             try DesktopLocalAIRecovery.removeCompleted(job, root: root)
             hasRecoverableWork = false
-        } catch { notice = "La copia está guardada; el índice recuperable se conserva: " + error.localizedDescription }
+        } catch { notice = "The copy is saved; the recoverable index is preserved: " + error.localizedDescription }
     }
 }
 
@@ -242,18 +242,18 @@ struct DesktopLocalAIView: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Restaurar textura con IA local").font(.title)
-            Text("Real-ESRGAN se ejecuta dentro de Forma con Core ML. Reduce ruido y restaura apariencia en los interiores de la textura; conserva las costuras, la forma y la resolución nativa. Guarda una copia para compararla con el original.")
+            Text("Restore texture with local AI").font(.title)
+            Text("Real-ESRGAN runs within Forma with Core ML. It reduces noise and restores appearance in the interiors of texture; retains seams, Forma and native resolution. Saves a copy to compare it to the original.")
                 .foregroundStyle(.secondary)
             LocalAIModelPanel(models: models)
             HStack {
-                Text("Intensidad \(Int(controller.strength*100)) %")
+                Text("Intensity \(Int(controller.strength*100)) %")
                 Slider(value: $controller.strength, in: 0.05...1).disabled(controller.busy || controller.hasRecoverableWork)
             }
-            Text("La IA puede suavizar o inferir detalles fotográficos. No convierte esos detalles en geometría medida.").font(.caption).foregroundStyle(.secondary)
+            Text("AI can soften or infer photographic details. It does not convert those details into measured geometry.").font(.caption).foregroundStyle(.secondary)
             Text(controller.state).font(.headline)
-            if controller.pauseState == .pauseRequested { Text("Pausando al terminar el bloque actual…") }
-            if controller.pauseState == .paused { Text("Pausado · no se procesan más bloques") }
+            if controller.pauseState == .pauseRequested { Text("Pausing at the end of the current block…") }
+            if controller.pauseState == .paused { Text("Pause · no more blocks are processed") }
             ProgressView(value: controller.progress)
             if !controller.notice.isEmpty { Text(controller.notice).textSelection(.enabled) }
             if controller.isSavingOwnResult {
@@ -261,12 +261,12 @@ struct DesktopLocalAIView: View {
             }
             HStack {
                 if controller.busy, !controller.library.isSaving {
-                    Button(controller.pauseState == .paused || controller.pauseState == .pauseRequested ? "Reanudar" : "Pausar") { controller.togglePause() }
-                    Button("Cancelar", role: .destructive) { controller.cancel() }
-                } else if controller.canRetrySave { Button("Reintentar guardado") { controller.retrySave() } }
-                else if controller.saved == nil { Button(controller.hasRecoverableWork ? "Reanudar trabajo conservado" : "Crear copia con IA") { controller.start() }.disabled(models.modelURL == nil || models.isInstalling) }
+                    Button(controller.pauseState == .paused || controller.pauseState == .pauseRequested ? "Resume" : "Pause") { controller.togglePause() }
+                    Button("Cancel", role: .destructive) { controller.cancel() }
+                } else if controller.canRetrySave { Button("Retry Save") { controller.retrySave() } }
+                else if controller.saved == nil { Button(controller.hasRecoverableWork ? "Resume preserved work" : "Create copy with AI") { controller.start() }.disabled(models.modelURL == nil || models.isInstalling) }
                 Spacer()
-                Button("Cerrar") { dismiss() }.disabled(controller.busy)
+                Button("Close") { dismiss() }.disabled(controller.busy)
             }
         }.padding(28).frame(width: 680).interactiveDismissDisabled(controller.busy)
     }
@@ -275,13 +275,13 @@ struct DesktopLocalAIView: View {
 private struct LocalAIModelPanel: View {
     @ObservedObject var models: LocalAIModelStore
     var body: some View {
-        GroupBox("Modelo en esta Mac") {
+        GroupBox("Model on this Mac") {
             VStack(alignment: .leading, spacing: 8) {
                 Text(models.status)
                 if models.isInstalling { ProgressView() }
-                else if models.modelURL == nil { Button("Descargar modelo gratuito") { models.install() } }
-                Text("La descarga inicial necesita internet. El procesamiento posterior es local, sin Comfy, cuentas ni cuotas.").font(.caption).foregroundStyle(.secondary)
-                Link("Modelo y licencia BSD-3-Clause", destination: URL(string: "https://github.com/xinntao/Real-ESRGAN")!)
+                else if models.modelURL == nil { Button("Download free model") { models.install() } }
+                Text("The initial download needs internet. Subsequent processing is local, without Comfy, accounts or fees.").font(.caption).foregroundStyle(.secondary)
+                Link("Model and license BSD-3-Clause", destination: URL(string: "https://github.com/xinntao/Real-ESRGAN")!)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -295,8 +295,8 @@ private struct DesktopLocalAISavingPanel: View {
         if library.isSaving {
             Text(library.savingStage)
             HStack {
-                Button(library.savingState.isPauseActive ? "Reanudar guardado" : "Pausar guardado", action: togglePause)
-                Button("Cancelar guardado", role: .destructive, action: cancel)
+                Button(library.savingState.isPauseActive ? "Resume Save" : "Pause Save", action: togglePause)
+                Button("Cancel Save", role: .destructive, action: cancel)
             }
         }
     }

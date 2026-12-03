@@ -72,8 +72,8 @@ struct LocalAITextureView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     Image(systemName: "sparkles.rectangle.stack")
                         .font(.system(size: 44, weight: .light)).foregroundStyle(FormaStyle.accent)
-                    Text("Restaurar textura").font(.largeTitle.bold())
-                    Text("IA local con Core ML. Crea una versión nueva de las texturas y conserva la geometría, las UV y la resolución nativa.")
+                    Text("Restore texture").font(.largeTitle.bold())
+                    Text("Local AI with Core ML. Creates a new version of textures and retains geometry, UV and native resolution.")
                         .foregroundStyle(.secondary)
                     settings
                     Label(controller.energyStatus, systemImage: "leaf.fill").font(.subheadline).foregroundStyle(FormaStyle.accent)
@@ -100,28 +100,28 @@ struct LocalAITextureView: View {
                         actions
                     }.padding(20).background(FormaStyle.panel, in: RoundedRectangle(cornerRadius: 20))
                     VStack(alignment: .leading, spacing: 10) {
-                        Label("Procesamiento en este iPhone", systemImage: "iphone")
+                        Label("Processing on this iPhone", systemImage: "iphone")
                             .font(.headline)
-                        Text("Procesamiento continuo, sin descansos ni pausas por avisos de memoria añadidos por Forma. Usa CPU para continuar en segundo plano cuando iOS lo autorice. Si iOS suspende la ejecución, continúa al volver a Forma; tu pausa manual se conserva.")
+                        Text("Continuous processing, no breaks or pauses for memory warnings added by Forma. Use CPU to continue in the background when iOS authorizes it. If iOS suspends execution, continue to return to Forma; your manual pause is retained.")
                             .font(.subheadline).foregroundStyle(.secondary)
                         if let onUseMac {
                             Button(action: onUseMac) {
-                                Label("Procesar en tu Mac", systemImage: "desktopcomputer")
+                                Label("Process on Your Mac", systemImage: "desktopcomputer")
                             }.foregroundStyle(FormaStyle.accent).disabled(controller.busy)
                                 .accessibilityIdentifier("localAIUseMac")
                         } else {
-                            Text("También puedes usar «Procesar en tu Mac» desde la ficha de una captura con fuentes guardadas.")
+                            Text("You can also use \"Process on your Mac\" from the tab of a capture with saved source files.")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                    Text("Real-ESRGAN viene incluido en Forma. Sin Comfy, conexión a internet ni descargas durante el procesamiento. La IA puede suavizar o inferir apariencia; no convierte ese detalle en una medición 3D.")
+                    Text("Real-ESRGAN is included in Forma. No Comfy, no internet connection, no downloads during processing. AI can soften or infer appearance; it does not convert that detail into a 3D measurement.")
                         .font(.caption).foregroundStyle(.secondary)
                 }.padding(24)
             }.background(FormaStyle.background)
                 .navigationTitle("IA local").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cerrar") { dismiss() }.disabled(controller.busy)
+                        Button("Close") { dismiss() }.disabled(controller.busy)
                     }
                 }
         }.preferredColorScheme(.dark)
@@ -140,14 +140,14 @@ struct LocalAITextureView: View {
     private var settings: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Intensidad").font(.headline)
+                Text("Intensity").font(.headline)
                 Spacer()
                 Text(controller.strength, format: .percent.precision(.fractionLength(0)))
                     .monospacedDigit().foregroundStyle(FormaStyle.accent)
             }
             Slider(value: $controller.strength, in: 0.05...1)
                 .tint(FormaStyle.accent).accessibilityIdentifier("localAIStrength")
-            Text("Se protegen los márgenes y las costuras UV. Las fotografías y la captura original permanecen en su lugar; la versión nueva mantiene el enlace a su origen.")
+            Text("UV seams and margins are protected. Original photographs and capture remain in place; the new version maintains the link to their origin.")
                 .font(.caption).foregroundStyle(.secondary)
         }.padding(20).background(FormaStyle.panel, in: RoundedRectangle(cornerRadius: 20))
             .disabled(controller.busy || controller.saved != nil || controller.hasPendingResult || controller.hasRecoverableWork)
@@ -159,7 +159,7 @@ struct LocalAITextureView: View {
             if library.savingTotalBytes > 0 {
                 ProgressView(value: Double(library.savingCompletedBytes), total: Double(library.savingTotalBytes))
                     .tint(FormaStyle.accent)
-                Text("\(library.savingCompletedBytes.formatted()) de \(library.savingTotalBytes.formatted()) bytes de esta etapa")
+                Text("\(library.savingCompletedBytes.formatted()) of \(library.savingTotalBytes.formatted()) bytes of this stage")
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             } else { ProgressView().tint(FormaStyle.accent) }
         }
@@ -168,11 +168,11 @@ struct LocalAITextureView: View {
     @ViewBuilder private var pauseStatus: some View {
         let phase = controller.isSavingOwnResult ? library.savingState.phase : controller.pauseState.phase
         if controller.cancelling {
-            Text("Cancelando al terminar el bloque actual…").font(.subheadline).foregroundStyle(.secondary)
+            Text("Canceling at the end of the current block…").font(.subheadline).foregroundStyle(.secondary)
         } else if phase == .pauseRequested {
-            Text("Pausando al terminar el bloque actual…").font(.subheadline).foregroundStyle(FormaStyle.accent)
+            Text("Pausing at the end of the current block…").font(.subheadline).foregroundStyle(FormaStyle.accent)
         } else if phase == .paused {
-            Text(controller.waitingForForeground ? "Esperando ejecución de iOS · continúa al volver a Forma" : "Pausado · no se inician más bloques")
+            Text(controller.waitingForForeground ? "Waiting for iOS execution · continues when you return to Forma" : "Pause · no more blocks are started")
                 .font(.subheadline).foregroundStyle(FormaStyle.accent)
         }
         if !controller.pauseReason.isEmpty {
@@ -184,25 +184,25 @@ struct LocalAITextureView: View {
         if controller.busy {
             HStack {
                 let pause = controller.isManuallyPaused
-                Button(pause ? "Reanudar" : "Pausar") { controller.togglePause() }
+                Button(pause ? "Resume" : "Pause") { controller.togglePause() }
                     .buttonStyle(.bordered).disabled(controller.cancelling)
                     .accessibilityIdentifier("localAIPause")
-                Button("Cancelar", role: .destructive) { controller.cancel() }
+                Button("Cancel", role: .destructive) { controller.cancel() }
                     .buttonStyle(.bordered).disabled(controller.cancelling)
                     .accessibilityIdentifier("localAICancel")
             }
         } else if controller.hasPendingResult {
-            Button("Reintentar guardado") { controller.retrySave() }
+            Button("Retry Save") { controller.retrySave() }
                 .buttonStyle(.borderedProminent).tint(FormaStyle.accent)
                 .disabled(library.isSaving).accessibilityIdentifier("localAIRetrySave")
         } else if controller.saved == nil {
-            PrimaryButton(title: controller.hasRecoverableWork ? "Reanudar trabajo con IA" : "Crear copia con IA", symbol: "sparkles") { controller.start() }
+            PrimaryButton(title: controller.hasRecoverableWork ? "Resume work with AI" : "Create copy with AI", symbol: "sparkles") { controller.start() }
                 .disabled(!controller.canStart).opacity(controller.canStart ? 1 : 0.45)
                 .accessibilityIdentifier("localAIStart")
             if controller.hasRecoverableWork {
-                Text("Se conserva el avance entre texturas completas. Reiniciar descarta sólo este trabajo pendiente; el escaneo original permanece intacto.")
+                Text("The advance between complete textures is preserved. Restart discards only this pending work; the original scan remains intact.")
                     .font(.caption).foregroundStyle(.secondary)
-                Button("Reiniciar desde el original", role: .destructive) { controller.restartWork() }
+                Button("Reset from original", role: .destructive) { controller.restartWork() }
                     .disabled(!controller.canRestartWork)
             }
         }
@@ -217,7 +217,7 @@ private final class LocalAITextureController: ObservableObject {
     @Published private(set) var isSavingOwnResult = false
     @Published private(set) var cancelling = false
     @Published private(set) var progress = 0.0
-    @Published private(set) var state = "Comprobando texturas y modelo local…"
+    @Published private(set) var state = "Checking textures and local model…"
     @Published private(set) var notice = ""
     @Published private(set) var pauseReason = ""
     @Published private(set) var pauseState = ProcessingControl.Snapshot(phase: .running, revision: 0)
@@ -235,7 +235,7 @@ private final class LocalAITextureController: ObservableObject {
     private var generation = UUID()
     private var applicationActive = true
     private var previousIdleTimer: Bool?
-    @Published private(set) var energyStatus = "Procesamiento continuo · sin descansos añadidos"
+    @Published private(set) var energyStatus = "Continuous processing · no breaks added"
     @Published private(set) var backgroundStatus = ""
     @Published private(set) var jobControl = LocalAIJobControlState()
     private var energyPolicy: MobileProcessingPolicy?
@@ -285,13 +285,13 @@ private final class LocalAITextureController: ObservableObject {
         guard isChecking else { return }
         defer { isChecking = false }
         guard modelURL != nil else {
-            state = "Modelo local no disponible"
-            notice = "Esta instalación no incluye el restaurador Core ML compilado. No se descargará un modelo desde el iPhone."
+            state = "Local model not available"
+            notice = "This installation does not include the compiled Core ML restorer. A model will not be downloaded from the iPhone."
             return
         }
         guard let source = library.modelURL(for: record), LocalAIModelRestoration.supports(source) else {
-            state = "Esta captura no tiene un OBJ o USDZ compatible"
-            notice = "La restauración necesita texturas existentes. Crea otra copia y conserva la geometría original."
+            state = "This capture does not have a compatible OBJ or USDZ"
+            notice = "The restoration needs existing textures. Create another copy and retain the original geometry."
             return
         }
         let worker = Task.detached(priority: .utility) {
@@ -304,8 +304,8 @@ private final class LocalAITextureController: ObservableObject {
             let count = try await withTaskCancellationHandler(operation: { try await worker.value }, onCancel: { worker.cancel() })
             try Task.checkCancellation()
             guard count > 0 else {
-                state = "La captura no tiene texturas fotográficas"
-                notice = "El original se conserva. Esta función restaura imágenes existentes, no crea textura donde no la hay."
+                state = "Capture has no photographic textures"
+                notice = "The original is preserved. This function restores existing images, does not create texture where there is none."
                 return
             }
             sourceURL = source
@@ -313,17 +313,17 @@ private final class LocalAITextureController: ObservableObject {
                let existing = try? JSONDecoder().decode(LocalAITextureWorkConfiguration.self, from: data),
                existing.sourceID == record.id, existing.isValid {
                 strength = existing.strength; hasRecoverableWork = true
-                state = "\(count.formatted()) texturas · trabajo local pendiente de reanudar"
-            } else { state = "\(count.formatted()) texturas · listo para crear una copia" }
+                state = "\(count.formatted()) textures · local work pending resumption"
+            } else { state = "\(count.formatted()) textures · ready to create a copy" }
             if let pending = library.pendingCapture, ownsPendingCapture(pending) {
                 pendingResult = pending
                 hasPendingResult = true
                 hasRecoverableWork = true
-                state = library.isSaving ? "Guardando copia pendiente en la biblioteca…" : "Copia con IA lista · guardado pendiente"
-                notice = "Se conserva la copia ya procesada. Reintenta su guardado sin repetir la restauración."
+                state = library.isSaving ? "Saving pending copy in the library…" : "Copy with AI list · saved pending"
+                notice = "The already processed copy is kept. Retry to save it without repeating the restoration."
             }
         } catch is CancellationError { }
-        catch { state = "No se pudieron preparar las texturas"; notice = error.localizedDescription }
+        catch { state = "Could not prepare textures"; notice = error.localizedDescription }
     }
 
     func start(automaticallyRecovering: Bool = false) {
@@ -331,14 +331,14 @@ private final class LocalAITextureController: ObservableObject {
         if automaticallyRecovering && !jobControl.shouldRecoverAutomatically { return }
         jobControl.begin(explicitUserAction: !automaticallyRecovering)
         busy = true; cancelling = false; progress = 0; notice = ""; pauseReason = ""
-        state = "Preparando restaurador Core ML local…"
+        state = "Preparing Local Core ML Restorer…"
         pauseState = .init(phase: .running, revision: 0)
         let run = UUID(); generation = run
         expiredBySystem = false; lastActivityProgress = 0
         let policy = MobileProcessingPolicy(mode: .continuous) { [weak self] snapshot in
             Task { @MainActor [weak self] in
                 guard let self, self.busy, self.generation == run else { return }
-                self.energyStatus = "Procesamiento continuo · sin descansos añadidos"
+                self.energyStatus = "Continuous processing · no breaks added"
             }
         }
         energyPolicy = policy
@@ -363,7 +363,7 @@ private final class LocalAITextureController: ObservableObject {
                 guard self.busy, self.generation == run, !self.isSavingOwnResult,
                       self.pendingResult == nil, self.saved == nil, !self.cancelling,
                       fraction.isFinite else { return }
-                self.state = "Restaurando texturas…"
+                self.state = "Restoring textures…"
                 self.progress = max(self.progress, min(1, max(0, fraction))); self.publishActivity()
             }
         }
@@ -375,15 +375,15 @@ private final class LocalAITextureController: ObservableObject {
                 hasRecoverableWork = saved == nil && FileManager.default.fileExists(atPath: workspace.appendingPathComponent("trabajo.json").path)
                 busy = false; cancelling = false; isSavingOwnResult = false
                 ProcessingActivityCoordinator.shared.finish(id: run, success: saved != nil,
-                    status: saved != nil ? "Copia guardada" : (expiredBySystem ? "iOS terminó la ejecución; avance conservado" : state))
+                    status: saved != nil ? "Copy Saved" : (expiredBySystem ? "iOS finished the execution; advance preserved" : state))
                 executionLease = nil; energyPolicy = nil; endFallbackBackgroundTime()
                 control = nil; task = nil; updateIdleTimer()
                 scheduleAutomaticRecoveryIfNeeded()
             }
             do {
-                let lease = await ProcessingActivityCoordinator.shared.begin(id: run, title: "Forma · Texturas IA", onAction: { [weak self] action in
+                let lease = await ProcessingActivityCoordinator.shared.begin(id: run, title: "Forma · AI Textures", onAction: { [weak self] action in
                     guard let self, self.busy, self.generation == run else { return }
-                    if action == "pause" { self.requestPause(reason: "Pausa desde la actividad de Forma.") }
+                    if action == "pause" { self.requestPause(reason: "Pause from Forma's activity.") }
                     else if action == "resume" { self.resumeByUser() }
                     else if action == "cancel" { self.cancel() }
                 }, onExpiration: { [weak self] in
@@ -408,7 +408,7 @@ private final class LocalAITextureController: ObservableObject {
                     if FileManager.default.fileExists(atPath: metadata.path) {
                         let configuration = try JSONDecoder().decode(LocalAITextureWorkConfiguration.self, from: Data(contentsOf: metadata))
                         guard configuration.matches(sourceID: recordID, strength: amount) else {
-                            throw RGBDDatasetError.invalid("El trabajo pendiente pertenece a otra configuración. Reinicia desde el original para cambiarla.")
+                            throw RGBDDatasetError.invalid("The pending work belongs to another configuration. Restart from the original to change it.")
                         }
                     } else {
                         let configuration = LocalAITextureWorkConfiguration(sourceID: recordID, strength: amount)
@@ -418,7 +418,7 @@ private final class LocalAITextureController: ObservableObject {
                     if FileManager.default.fileExists(atPath: package.appendingPathComponent("ia-local.json").path) {
                         let restored = try LocalAIModelRestoration.restoredReport(package: package, sourceModel: source)
                         guard restored.changedPixels > 0 else {
-                            throw RGBDDatasetError.invalid("El resultado pendiente no coincide con la geometría original. Reinicia este trabajo para crear una copia nueva.")
+                            throw RGBDDatasetError.invalid("The pending result does not match the original geometry. Restart this work to create a new copy.")
                         }
                         report = restored
                     } else {
@@ -442,8 +442,8 @@ private final class LocalAITextureController: ObservableObject {
                     operation: { try await worker.value }, onCancel: { gate.cancel(); worker.cancel() })
                 try Task.checkCancellation()
                 guard report.changedPixels > 0 else {
-                    state = "No se creó una copia sin cambios"
-                    notice = "No hubo píxeles modificados dentro de las zonas seguras. Las costuras, los formatos no compatibles y el original se conservan."
+                    state = "No copy created unchanged"
+                    notice = "There were no modified pixels within the safe areas. Seams, non-compatible formats and the original are preserved."
                     return
                 }
                 let coverage = report.totalTexturePixels > 0 ? Double(report.eligiblePixels) / Double(report.totalTexturePixels) : 0
@@ -465,18 +465,18 @@ private final class LocalAITextureController: ObservableObject {
                 ]) { _, new in new }
                 pendingResult = CaptureResult(mesh: mesh, modelURL: report.modelURL, auxiliaryURLs: [reportURL],
                     mode: record.mode, duration: record.duration, isDemo: record.isDemo,
-                    note: "Restauración local de texturas con Real-ESRGAN y Core ML. Intensidad \(Int(amount * 100)) %. Conserva geometría, UV y resolución nativa; la IA infiere apariencia, no añade mediciones. Márgenes y costuras protegidos. Fotografías y calibración originales conservadas en la captura de origen \(record.id).",
+                    note: "Local texture restoration with Real-ESRGAN and Core ML. Intensity \(Int(amount * 100)) %. Maintains geometry, UV and native resolution; AI infers appearance, does not add measurements. Protected seams and seams. Original photographs and calibration preserved in the capture of origin \(record.id) .",
                     cleanupDirectory: workspace, modelPackageURL: report.packageURL,
                     statistics: statistics, sourceScanID: record.id,
                     modelGeometryCounts: ModelGeometryCounts(vertexCount: record.vertexCount, faceCount: record.faceCount))
                 hasPendingResult = true
-                notice = String(format: "%d texturas procesadas · %.1f %% de la zona UV observada procesable. Original conservado.", report.processedTextureCount, observedCoverage * 100)
+                notice = String(format: "%d processed textures · %.1f %% of the UV zone observed processable. Original preserved.", report.processedTextureCount, observedCoverage * 100)
                 await savePending()
             } catch {
-                state = error is CancellationError ? "Cancelado · original conservado" : "No se completó la restauración"
+                state = error is CancellationError ? "Cancelled · original preserved" : "Restoration not completed"
                 if expiredBySystem && jobControl.intent != .cancelled {
-                    state = "Avance conservado · continuará al volver a Forma"
-                    notice = "iOS terminó la ejecución en segundo plano. Las texturas completas no se vuelven a calcular; una pausa manual se mantiene."
+                    state = "Advance preserved · will continue upon return to Forma"
+                    notice = "iOS finished running in the background. Full textures are not recalculated; a manual pause is maintained."
                 }
                 else if !(error is CancellationError) { notice = error.localizedDescription }
             }
@@ -486,11 +486,11 @@ private final class LocalAITextureController: ObservableObject {
     private func savePending() async {
         guard let result = pendingResult else { return }
         guard !library.isSaving, library.pendingCapture == nil || library.pendingCapture?.id == result.id else {
-            state = "Guardado pendiente"
-            notice = "Hay otro guardado pendiente en la biblioteca. La copia con IA y el original se conservan; resuelve ese guardado antes de reintentar."
+            state = "Save Pending"
+            notice = "There is another one in the library. Copy with AI and the original are preserved; resolve that save before retrying."
             return
         }
-        state = "Guardando copia de textura restaurada…"; isSavingOwnResult = true
+        state = "Saving restored texture copy…"; isSavingOwnResult = true
         // ScanStore owns the idle timer during saving. Release our lease before
         // it snapshots the previous value, avoiding nested restoration races.
         updateIdleTimer()
@@ -498,7 +498,7 @@ private final class LocalAITextureController: ObservableObject {
         let savePolicy = MobileProcessingPolicy(mode: .continuous) { [weak self] snapshot in
             Task { @MainActor [weak self] in
                 guard let self, self.busy, self.isSavingOwnResult, self.generation == run else { return }
-                self.energyStatus = "Guardado continuo · sin descansos añadidos"
+                self.energyStatus = "Continuous save · no added breaks"
                 self.publishActivity()
             }
         }
@@ -507,11 +507,11 @@ private final class LocalAITextureController: ObservableObject {
             try savePolicy.checkpoint(control: ProcessingControl.current)
         }, initiallyPaused: jobControl.shouldHoldWorker, controlObserver: { savePolicy.observeControlState($0) }) {
             self.saved = saved; pendingResult = nil; hasPendingResult = false
-            state = "Copia con IA guardada"; progress = 1
+            state = "Copy with Saved AI"; progress = 1
             onSaved(saved)
         } else {
-            state = "Guardado pendiente"
-            notice = library.error ?? "Los archivos de la copia se conservan para reintentar el guardado."
+            state = "Save Pending"
+            notice = library.error ?? "The copy files are kept to try the save again."
         }
         isSavingOwnResult = false
     }
@@ -531,9 +531,9 @@ private final class LocalAITextureController: ObservableObject {
                 endFallbackBackgroundTime(); updateIdleTimer()
                 scheduleAutomaticRecoveryIfNeeded()
             }
-            let lease = await ProcessingActivityCoordinator.shared.begin(id: run, title: "Forma · Guardar texturas", onAction: { [weak self] action in
+            let lease = await ProcessingActivityCoordinator.shared.begin(id: run, title: "Forma · Save textures", onAction: { [weak self] action in
                 guard let self, self.busy, self.generation == run else { return }
-                if action == "pause" { self.requestPause(reason: "Pausa desde la actividad de Forma.") }
+                if action == "pause" { self.requestPause(reason: "Pause from Forma's activity.") }
                 else if action == "resume" { self.resumeByUser() }
                 else if action == "cancel" { self.cancel() }
             }, onExpiration: { [weak self] in
@@ -552,7 +552,7 @@ private final class LocalAITextureController: ObservableObject {
     func togglePause() {
         guard busy, !cancelling else { return }
         if jobControl.isManuallyPaused { resumeByUser() }
-        else { requestPause(reason: "Pausa solicitada por ti.") }
+        else { requestPause(reason: "Pause requested by you.") }
     }
 
     func requestPause(reason: String) {
@@ -571,7 +571,7 @@ private final class LocalAITextureController: ObservableObject {
         guard busy else { return }
         jobControl.receiveMemoryWarning()
         if !cancelling && !expiredBySystem {
-            notice = "Avisos de memoria de iOS: \(jobControl.memoryWarningCount.formatted()). Forma continúa sin detener el trabajo por este aviso."
+            notice = "iOS Memory Warnings: \(jobControl.memoryWarningCount.formatted()) . Forma continues without stopping the work for this notice."
         }
         publishActivity()
     }
@@ -603,8 +603,8 @@ private final class LocalAITextureController: ObservableObject {
             pendingResult = nil; hasPendingResult = false
             jobControl.cancelByUser() // Another view resolved this result; do not recreate it automatically.
             hasRecoverableWork = FileManager.default.fileExists(atPath: workspaceURL.appendingPathComponent("trabajo.json").path)
-            state = hasRecoverableWork ? "Trabajo local pendiente de reanudar" : "La biblioteca ya resolvió este guardado pendiente"
-            notice = "Revisa la biblioteca para ver el resultado del guardado."
+            state = hasRecoverableWork ? "Local work to be resumed" : "The library has already solved this pending save"
+            notice = "Check the library to see the result of the save."
         }
         synchronizeExecutionGate()
         if library.savingState.phase == .paused { endFallbackBackgroundTime() }
@@ -617,7 +617,7 @@ private final class LocalAITextureController: ObservableObject {
         jobControl.cancelByUser()
         cancelling = true
         if executionLease == nil {
-            ProcessingActivityCoordinator.shared.finish(id: generation, success: false, status: "Cancelado; original conservado")
+            ProcessingActivityCoordinator.shared.finish(id: generation, success: false, status: "Cancelled; original preserved")
         }
         if isSavingOwnResult { library.cancelSaving() }
         control?.cancel(); task?.cancel()
@@ -632,7 +632,7 @@ private final class LocalAITextureController: ObservableObject {
     private func synchronizeExecutionGate() {
         guard busy, !cancelling, !expiredBySystem, jobControl.intent != .cancelled else { return }
         if jobControl.waitsForForeground && !jobControl.isManuallyPaused {
-            pauseReason = "iOS no concedió ejecución en segundo plano. El trabajo continúa automáticamente al volver a Forma."
+            pauseReason = "iOS did not grant run in the background. The work automatically continues when you return to Forma."
         } else if !jobControl.isManuallyPaused { pauseReason = "" }
         if pendingResult != nil && !isSavingOwnResult {
             pauseState = .init(phase: jobControl.shouldHoldWorker ? .pauseRequested : .running,
@@ -650,7 +650,7 @@ private final class LocalAITextureController: ObservableObject {
         guard busy, !cancelling else { return }
         if jobControl.executionExpired() {
             expiredBySystem = true
-            pauseReason = "iOS terminó la ejecución en segundo plano. El avance completo está guardado; continuará al volver a Forma."
+            pauseReason = "iOS finished running in the background. The complete advance is saved; it will continue when you return to Forma."
             backgroundStatus = pauseReason
             // Expiration is not user cancellation. Release the model/worker and
             // recover through the enhancer's existing durable per-atlas checkpoint.
@@ -658,7 +658,7 @@ private final class LocalAITextureController: ObservableObject {
             control?.cancel(); task?.cancel()
             beginFallbackBackgroundTime()
         } else {
-            backgroundStatus = "iOS terminó la concesión de segundo plano. El trabajo CPU continúa mientras Forma está abierta."
+            backgroundStatus = "iOS finished the background concession. CPU work continues while Forma is open."
             synchronizeExecutionGate()
         }
     }
@@ -680,8 +680,8 @@ private final class LocalAITextureController: ObservableObject {
         guard canRestartWork else { return }
         do {
             if FileManager.default.fileExists(atPath: workspaceURL.path) { try FileManager.default.removeItem(at: workspaceURL) }
-            hasRecoverableWork = false; notice = "Avance pendiente reiniciado; original conservado."
-            state = "Listo para crear otra copia"
+            hasRecoverableWork = false; notice = "Advance pending restarted; original preserved."
+            state = "Ready to create another copy"
         } catch { notice = error.localizedDescription }
     }
 
@@ -712,7 +712,7 @@ private final class LocalAITextureController: ObservableObject {
         for case let file as URL in enumerator {
             try control.checkpoint()
             guard try file.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else {
-                throw RGBDDatasetError.invalid("El paquete contiene un enlace simbólico no admitido.")
+                throw RGBDDatasetError.invalid("The package contains an unsupported symbolic link.")
             }
             try fm.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: file.path)
         }
@@ -729,14 +729,14 @@ private final class LocalAITextureController: ObservableObject {
             fraction = 0.9 + 0.1 * min(1, max(0, saving))
         } else { fraction = progress * 0.9 }
         lastActivityProgress = max(lastActivityProgress, fraction)
-        let status = phase == .paused ? "Pausado" : (phase == .pauseRequested ? "Pausando…" : (isSavingOwnResult ? library.savingStage : state))
+        let status = phase == .paused ? "Paused" : (phase == .pauseRequested ? "Pausing…" : (isSavingOwnResult ? library.savingStage : state))
         ProcessingActivityCoordinator.shared.update(id: generation, progress: lastActivityProgress,
             status: status, phase: label, energyLabel: energyStatus)
     }
 
     private func beginFallbackBackgroundTime() {
         guard busy, fallbackBackgroundTask == .invalid else { return }
-        fallbackBackgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Pausar IA de Forma") { [weak self] in
+        fallbackBackgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Pause Forma AI") { [weak self] in
             Task { @MainActor in self?.endFallbackBackgroundTime() }
         }
     }

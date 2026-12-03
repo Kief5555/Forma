@@ -10,9 +10,9 @@ struct GaussianViewpoint: Sendable {
         case invalidProjection
         var errorDescription: String? {
             switch self {
-            case .invalidFrame(let id, let reason): return "Vista calibrada \(id) no válida: \(reason). Las fuentes se conservan."
-            case .invalidDataset(let reason): return "No se pueden leer las vistas calibradas: \(reason). Las fuentes se conservan."
-            case .invalidProjection: return "El tamaño de vista, zoom o planos de cámara no permiten una proyección finita."
+            case .invalidFrame(let id, let reason): return "Calibrated view \(id) invalid: \(reason) . The source files are preserved."
+            case .invalidDataset(let reason): return "You cannot read the calibrated views: \(reason) . The source files are preserved."
+            case .invalidProjection: return "View size, zoom, or camera planes do not allow a finite projection."
             }
         }
     }
@@ -90,11 +90,11 @@ struct GaussianViewpoint: Sendable {
               frame.intrinsics.count == 9, frame.intrinsics.allSatisfy(\.isFinite),
               frame.intrinsics[0] > 0, frame.intrinsics[4] > 0,
               abs(frame.intrinsics[2]) < 0.000001, abs(frame.intrinsics[5]) < 0.000001,
-              abs(frame.intrinsics[8] - 1) < 0.000001 else { throw invalid("raster o matriz intrínseca incorrectos") }
+              abs(frame.intrinsics[8] - 1) < 0.000001 else { throw invalid("incorrect raster or intrinsic matrix") }
         guard let transform = frame.transformMatrix,
               abs(transform.columns.0.w) < 0.000001, abs(transform.columns.1.w) < 0.000001,
               abs(transform.columns.2.w) < 0.000001, abs(transform.columns.3.w - 1) < 0.000001 else {
-            throw invalid("pose incompleta o no afín")
+            throw invalid("incomplete or non-affiliated pose")
         }
         let rotation = simd_float3x3(columns: (
             SIMD3(transform.columns.0.x, transform.columns.0.y, transform.columns.0.z),
@@ -105,7 +105,7 @@ struct GaussianViewpoint: Sendable {
         guard abs(simd_determinant(rotation) - 1) < 0.001,
               (0..<3).allSatisfy({ column in (0..<3).allSatisfy { other in
                   abs(simd_dot(rotation[column], rotation[other]) - (column == other ? 1 : 0)) < 0.001
-              } }) else { throw invalid("la rotación no es rígida y dextrógira") }
+              } }) else { throw invalid("the rotation is not rigid and dextrogyra") }
         frameID = frame.id; self.sourceFrameIndex = sourceFrameIndex; timestamp = frame.timestamp
         rgbFile = frame.rgbFile; imageWidth = frame.imageWidth; imageHeight = frame.imageHeight
         cameraToWorld = transform
@@ -172,7 +172,7 @@ struct GaussianViewpoint: Sendable {
             try Task.checkCancellation()
             let manifest = try RGBDDatasetManifest.load(from: directory)
             guard manifest.units == "meters", manifest.matrixLayout == "columnMajor" else {
-                throw ViewpointError.invalidDataset("unidades o disposición de matrices desconocidas")
+                throw ViewpointError.invalidDataset("units or arrangement of unknown matrices")
             }
             return try views(in: manifest)
         }

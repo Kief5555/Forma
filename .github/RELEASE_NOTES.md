@@ -6,7 +6,7 @@ LiDAR capture, photogrammetry and Gaussian Splatting that run entirely on your i
 | File | Platform | Notes |
 | --- | --- | --- |
 | `Forma-Desktop-*-macOS.zip` | macOS 14+, Apple Silicon | Ad‑hoc signed. First launch: **right‑click → Open**, or `xattr -dr com.apple.quarantine /Applications/FormaDesktop.app` |
-| `Forma-*-iOS-unsigned.ipa` | iOS / iPadOS 18+ | Unsigned. Sideload with AltStore or Sideloadly, or build from source in Xcode. LiDAR required for Spaces and Rooms. |
+| `Forma-*-iOS-unsigned.ipa` | iOS / iPadOS 27+ | Unsigned. Sideload with AltStore or Sideloadly, or build from source in Xcode. LiDAR required for Spaces and Rooms. |
 | `SHA256SUMS.txt` | — | Verify your downloads |
 
 ### Highlights
@@ -17,4 +17,4 @@ LiDAR capture, photogrammetry and Gaussian Splatting that run entirely on your i
 - **Hybrid iPhone ⇄ Mac** processing over your local network
 - Export **OBJ, PLY, STL, USDZ**; originals are never overwritten
 
-UI is in Spanish for now. Measurements are estimates, not certified metrology.
+Measurements are estimates, not certified metrology.

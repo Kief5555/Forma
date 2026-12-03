@@ -31,7 +31,7 @@ struct DesktopGaussianRuntimeVault {
     }
     struct InvalidRuntime: LocalizedError {
         var errorDescription: String? {
-            "El motor privado no pudo verificarse. Se conservan el entrenamiento y sus archivos; no se ejecutó otra copia."
+            "The private engine could not be verified. The training and its files are retained; no other copy was executed."
         }
     }
     private let root: URL

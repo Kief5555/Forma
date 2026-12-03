@@ -29,12 +29,11 @@ struct RoomScanView: View {
                 HStack {
                     Button { controller.teardown(); dismiss() } label: {
                         Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
-                            .background(.black.opacity(0.55), in: Circle())
-                    }
-                    .accessibilityLabel("Cerrar captura de habitación")
+                    }.buttonStyle(.glass).buttonBorderShape(.circle).tint(.white)
+                    .accessibilityLabel("Close Room Capture")
                     .accessibilityIdentifier("closeCapture")
                     Spacer()
-                    Text("PLANO DE HABITACIÓN").font(.caption.bold()).tracking(1.8)
+                    Text("FLOOR PLAN").font(.caption.bold()).tracking(1.8)
                     Spacer()
                     Image(systemName: "square.split.bottomrightquarter")
                         .frame(width: 44, height: 44).foregroundStyle(accent)
@@ -64,9 +63,9 @@ struct RoomScanView: View {
             }
             if controller.phase == .scanning || controller.phase == .review {
                 HStack(spacing: 24) {
-                    metric("Muros", value: controller.wallCount)
-                    metric("Puertas", value: controller.doorCount)
-                    metric("Ventanas", value: controller.windowCount)
+                    metric("Walls", value: controller.wallCount)
+                    metric("Doors", value: controller.doorCount)
+                    metric("Windows", value: controller.windowCount)
                     Spacer(minLength: 0)
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
                         Text(controller.elapsedText).font(.system(.headline, design: .monospaced))
@@ -77,36 +76,36 @@ struct RoomScanView: View {
             case .preparing, .processing, .saving:
                 ProgressView().tint(accent).frame(maxWidth: .infinity)
             case .scanning:
-                Toggle("Refinar aspecto de objetos", isOn: $controller.beautifyObjects)
+                Toggle("Refine object appearance", isOn: $controller.beautifyObjects)
                     .accessibilityIdentifier("roomBeautifyObjects")
-                Text("RoomPlan ajusta la forma de los objetos detectados. No aumenta la resolución de muros ni garantiza medidas más exactas. Desactívalo para conservar la reconstrucción sin este ajuste.")
+                Text("RoomPlan adjusts the shape of the detected objects. It does not increase wall resolution or guarantee more accurate measurements. Disable it to preserve the reconstruction without this adjustment.")
                     .font(.caption).foregroundStyle(.white.opacity(0.6))
                 Button { controller.finishCapture() } label: {
-                    Label("Terminar y revisar", systemImage: "stop.circle.fill")
+                    Label("Finish and review", systemImage: "stop.circle.fill")
                         .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 15)
                 }.buttonStyle(.borderedProminent).tint(accent)
             case .review:
                 HStack {
-                    Button("Repetir") { controller.restart() }
+                    Button("Rescan") { controller.restart() }
                         .buttonStyle(.bordered).tint(.white)
                     Button { controller.save() } label: {
-                        Label("Guardar plano", systemImage: "square.and.arrow.down")
+                        Label("Save Floor Plan", systemImage: "square.and.arrow.down")
                             .frame(maxWidth: .infinity)
                     }.buttonStyle(.borderedProminent).tint(accent)
                 }
-                Text("USDZ + datos RoomPlan + fuente original + informe JSON + proyección SVG. Las medidas son estimaciones del dispositivo.")
+                Text("USDZ + RoomPlan data + original source + JSON report + SVG projection. Measurements are device estimates.")
                     .font(.caption).foregroundStyle(.white.opacity(0.6))
             case .failed:
                 if controller.permissionDenied {
-                    Button("Abrir ajustes de cámara") {
+                    Button("Open Camera Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                     }.buttonStyle(.borderedProminent).tint(accent)
                 } else if controller.cameraAvailable {
-                    Button("Volver a escanear") { controller.restart() }
+                    Button("Rescan") { controller.restart() }
                         .buttonStyle(.borderedProminent).tint(accent)
                 }
             }
-            Text("Procesamiento local · Sin cuenta ni límite de capturas")
+            Text("Local processing · No account or capture limit")
                 .font(.caption2).foregroundStyle(.white.opacity(0.48))
         }
         .padding(22)
@@ -148,12 +147,12 @@ private final class RoomScanController: ObservableObject {
         case preparing, scanning, processing, review, saving, failed
         var title: String {
             switch self {
-            case .preparing: return "Preparando RoomPlan"
-            case .scanning: return "Recorre la habitación"
-            case .processing: return "Procesando tu habitación"
-            case .review: return "Revisa el plano"
-            case .saving: return "Guardando archivos"
-            case .failed: return "No se pudo crear el plano"
+            case .preparing: return "Preparing RoomPlan"
+            case .scanning: return "Go through the room"
+            case .processing: return "Processing your room"
+            case .review: return "Review the Floor Plan"
+            case .saving: return "Saving Files"
+            case .failed: return "Couldn’t Create the Floor Plan"
             }
         }
         var symbol: String {
@@ -167,7 +166,7 @@ private final class RoomScanController: ObservableObject {
     }
 
     @Published var phase: Phase = .preparing
-    @Published var message = "Comprobando el dispositivo y el permiso de cámara."
+    @Published var message = "Checking the device and the camera permit."
     @Published var cameraAvailable = false
     @Published var permissionDenied = false
     @Published var wallCount = 0
@@ -200,11 +199,11 @@ private final class RoomScanController: ObservableObject {
         guard !didPrepare else { return }
         didPrepare = true
         #if targetEnvironment(simulator)
-        fail("RoomPlan necesita un iPhone o iPad físico con LiDAR. El simulador no captura habitaciones.")
+        fail("RoomPlan needs a physical iPhone or iPad with LiDAR. The simulator does not capture rooms.")
         return
         #else
         guard RoomCaptureSession.isSupported else {
-            fail("Este dispositivo no admite RoomPlan. Se necesita un iPhone o iPad compatible con LiDAR.")
+            fail("This device does not support RoomPlan. An iPhone or iPad compatible with LiDAR is required.")
             return
         }
         let authorized: Bool
@@ -216,12 +215,12 @@ private final class RoomScanController: ObservableObject {
         guard isVisible else { return }
         guard authorized else {
             permissionDenied = true
-            fail("Activa el acceso a la cámara en Ajustes para capturar la habitación.")
+            fail("Enable camera access in Settings to capture the room.")
             return
         }
         guard UIApplication.shared.applicationState != .background else {
             didPrepare = false
-            fail("Abre de nuevo la captura con la app en primer plano.")
+            fail("Reopen the floor plan scanner while Forma is in the foreground.")
             return
         }
         cameraAvailable = true
@@ -252,7 +251,7 @@ private final class RoomScanController: ObservableObject {
         startedAt = .now
         duration = 0
         phase = .scanning
-        message = "Mueve el iPhone despacio y cubre muros, puertas y ventanas."
+        message = "Move your iPhone slowly and cover walls, doors and windows."
         delegate?.setProcessingEnabled(true)
         var configuration = RoomCaptureSession.Configuration()
         configuration.isCoachingEnabled = true
@@ -263,7 +262,7 @@ private final class RoomScanController: ObservableObject {
         guard phase == .scanning, let captureView else { return }
         duration = Date().timeIntervalSince(startedAt ?? .now)
         phase = .processing
-        message = "RoomPlan está calculando la estructura. No cierres esta pantalla."
+        message = "RoomPlan is calculating the structure. Do not close this screen."
         captureView.captureSession.stop(pauseARSession: true)
         captureView.captureSession.arSession.pause()
     }
@@ -271,7 +270,7 @@ private final class RoomScanController: ObservableObject {
     func background() {
         if phase == .scanning {
             finishCapture()
-            message = "La captura se detuvo al salir de la app. Revisa el resultado al volver."
+            message = "The capture stopped when you left the app. Check the result when you returned."
         }
         captureView?.captureSession.arSession.pause()
     }
@@ -297,13 +296,13 @@ private final class RoomScanController: ObservableObject {
     func instruction(_ instruction: RoomCaptureSession.Instruction) {
         guard isVisible, phase == .scanning else { return }
         switch instruction {
-        case .moveCloseToWall: message = "Acércate al muro para captar sus detalles."
-        case .moveAwayFromWall: message = "Aléjate un poco del muro."
-        case .slowDown: message = "Muévete más despacio para mantener el seguimiento."
-        case .turnOnLight: message = "Hace falta más luz para seguir la habitación."
-        case .lowTexture: message = "Busca zonas con textura y evita superficies completamente lisas."
-        case .normal: message = "Continúa por los muros y vuelve sobre las zonas pendientes."
-        @unknown default: message = "Sigue las indicaciones de captura."
+        case .moveCloseToWall: message = "Come closer to the wall to capture its details."
+        case .moveAwayFromWall: message = "Get away from the wall."
+        case .slowDown: message = "Move slower to keep track."
+        case .turnOnLight: message = "It takes more light to follow the room."
+        case .lowTexture: message = "Look for areas with texture and avoid completely smooth surfaces."
+        case .normal: message = "Continue through the walls and return to the slopes."
+        @unknown default: message = "Follow the capture signs."
         }
     }
 
@@ -317,7 +316,7 @@ private final class RoomScanController: ObservableObject {
         phase = .processing
         appliedBeautifyObjects = beautifyObjects
         let refine = appliedBeautifyObjects
-        message = refine ? "RoomPlan está refinando los objetos detectados." : "RoomPlan está reconstruyendo sin refinar objetos."
+        message = refine ? "RoomPlan is refining the detected objects." : "RoomPlan is rebuilding without refining objects."
         buildTask = Task { [weak self] in
             do {
                 let builder = RoomBuilder(options: refine ? [.beautifyObjects] : [])
@@ -325,7 +324,7 @@ private final class RoomScanController: ObservableObject {
                 try Task.checkCancellation()
                 guard let self, self.isVisible else { return }
                 guard !room.walls.isEmpty else {
-                    self.fail("No se detectaron muros suficientes. Repite el recorrido con más luz y movimiento lento.")
+                    self.fail("Not enough walls were detected. Repeat the route with more light and slow movement.")
                     return
                 }
                 let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Forma-Room-Review-\(UUID().uuidString)", isDirectory: true)
@@ -339,7 +338,7 @@ private final class RoomScanController: ObservableObject {
                 self.doorCount = room.doors.count
                 self.windowCount = room.windows.count
                 self.phase = .review
-                self.message = refine ? "Revisa el resultado con objetos refinados. Esta versión se exportará." : "Revisa el resultado sin refinado de objetos. Esta versión se exportará."
+                self.message = refine ? "Check the result with refined objects. This version will be exported." : "Check the unrefined result of objects. This version will be exported."
             } catch is CancellationError {
                 return
             } catch {
@@ -358,7 +357,7 @@ private final class RoomScanController: ObservableObject {
     func save() {
         guard phase == .review, let room, let sourceData else { return }
         phase = .saving
-        message = "Creando el modelo y los archivos portables en este dispositivo."
+        message = "Creating the model and portable files on this device."
         let duration = self.duration
         let refined = appliedBeautifyObjects
         Task { [weak self] in
@@ -371,7 +370,7 @@ private final class RoomScanController: ObservableObject {
             } catch {
                 guard let self, self.isVisible else { return }
                 self.phase = .review
-                self.message = "No se guardó: \(error.localizedDescription). Puedes volver a intentarlo."
+                self.message = "It wasn't saved: \(error.localizedDescription) . You can try it again."
             }
         }
     }
@@ -452,7 +451,7 @@ private enum RoomScanFiles {
         let objectCount: Int
         let curvedWallsOmittedFromSVG: Int
         let floorAreaSquareMeters: Double? = nil
-        let note = "Estructura estimada por RoomPlan. La proyección SVG muestra segmentos de muros planos detectados sobre X/Z, con longitud declarada por RoomPlan. No calcula área habitable ni certifica precisión."
+        let note = "Structure estimated by RoomPlan. The SVG projection shows segments of flat walls detected on X/Z, with length declared by RoomPlan. It does not calculate living area or certify precision."
     }
 
     static func export(_ room: CapturedRoom, sourceData: CapturedRoomData, beautifyObjects: Bool, duration: TimeInterval) throws -> CaptureResult {
@@ -484,7 +483,7 @@ private enum RoomScanFiles {
             }
             var result = CaptureResult(mesh: nil, modelURL: modelURL, auxiliaryURLs: auxiliaryURLs,
                                        mode: .room, duration: duration,
-                                       note: "RoomPlan local. Muros: \(room.walls.count), puertas: \(room.doors.count), ventanas: \(room.windows.count). USDZ paramétrico y JSON de la versión elegida; datos fuente RoomPlan conservados. Refinado de objetos: \(beautifyObjects ? "sí" : "no"). Dimensiones estimadas; SVG de muros planos sin cálculo de área.")
+                                       note: "RoomLocal plan. Walls: \(room.walls.count), doors: \(room.doors.count) , windows: \(room.windows.count) . USDZ parametric and JSON version of the chosen version; source data RoomPlan preserved. Refined objects: \(beautifyObjects ? "Yes" : "no") . Estimated dimensions; SVG flat walls without area calculation.")
             result.cleanupDirectory = folder
             return result
         } catch {
@@ -523,11 +522,11 @@ private enum RoomScanFiles {
         }.joined(separator: "\n")
         return """
         <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="\(number(low.x - margin)) \(number(low.y - margin)) \(number(width)) \(number(height))">
-        <title>Forma · Proyección de muros detectados</title>
-        <desc>Coordenadas X/Z de RoomPlan en metros; Z invertida para visualización. Solo muros planos. Muros curvos omitidos. Las cotas son estimaciones. No representa un polígono cerrado ni un área certificada.</desc>
+        <title>Forma · Detected Walls</title>
+        <desc>RoomPlan X/Z coordinates in meters, with Z flipped for display. Includes flat walls. Dimensions are estimates. Use the RoomPlan model for the full room layout.</desc>
         <rect x="\(number(low.x - margin))" y="\(number(low.y - margin))" width="\(number(width))" height="\(number(height))" fill="#fffdf7"/>
         \(lines)
-        <text x="\(number(low.x - margin + 0.1))" y="\(number(high.y + margin - 0.12))" font-family="sans-serif" font-size="0.12" fill="#666">RoomPlan · proyección de muros · medidas estimadas</text>
+        <text x="\(number(low.x - margin + 0.1))" y="\(number(high.y + margin - 0.12))" font-family="sans-serif" font-size="0.12" fill="#666">RoomPlan · Detected Walls · Estimated Dimensions</text>
         </svg>
         """
     }

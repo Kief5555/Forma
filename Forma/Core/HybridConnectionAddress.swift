@@ -11,8 +11,8 @@ struct HybridConnectionAddress: Equatable, Sendable {
         case host, port
         var errorDescription: String? {
             switch self {
-            case .host: return "Introduce una IP o un nombre del Mac como mi-mac.local, sin http://, rutas ni puerto."
-            case .port: return "Introduce el puerto de recepción que muestra Forma Desktop, entre 1 y 65535."
+            case .host: return "Enter your Mac’s IP address or a hostname like my-mac.local. Leave out the URL scheme, path, and port."
+            case .port: return "Enter the receiving port that displays Forma Desktop, between 1 and 65535."
             }
         }
     }

@@ -6,9 +6,9 @@ enum MeshExportError: LocalizedError {
     case empty, invalidIndex, invalidCoordinate
     var errorDescription: String? {
         switch self {
-        case .empty: return "La captura no contiene geometría. Escanea una superficie antes de guardar."
-        case .invalidIndex: return "La malla contiene un índice inválido. No se ha guardado un archivo incompleto."
-        case .invalidCoordinate: return "La malla contiene coordenadas no válidas. Repite la captura."
+        case .empty: return "Capture does not contain geometry. Scan a surface before saving."
+        case .invalidIndex: return "The mesh contains an invalid index. An incomplete file has not been saved."
+        case .invalidCoordinate: return "The mesh contains invalid coordinates. Repeat the capture."
         }
     }
 }
@@ -28,7 +28,7 @@ enum MeshExporter {
         try validate(mesh)
         let obj = directory.appendingPathComponent("modelo.obj")
         try stream(to: obj) { write in
-            try write("# Forma | unidades: metros | eje vertical: Y | sin textura\n")
+            try write("# Forma | units: meters | up axis: Y | untextured\n")
             for v in mesh.vertices { try write("v \(v.x) \(v.y) \(v.z)\n") }
             for i in stride(from: 0, to: mesh.triangles.count, by: 3) {
                 try write("f \(UInt64(mesh.triangles[i])+1) \(UInt64(mesh.triangles[i+1])+1) \(UInt64(mesh.triangles[i+2])+1)\n")
@@ -81,7 +81,7 @@ struct IntegrityManifest: Codable {
     var schema: Int = 1
     var createdAt: Date
     var files: [Entry]
-    var disclaimer = "Verificación de integridad local. No es una certificación de precisión ni de cadena de custodia."
+    var disclaimer = "Verification of local integrity. It is not a certification of precision or chain of custody."
 
     static func digest(_ url: URL, progress: (Int64) -> Void = { _ in }) throws -> String {
         var hash = SHA256()

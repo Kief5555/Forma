@@ -67,9 +67,9 @@ enum PendingScanRecovery {
                         var entries: [IntegrityManifest.Entry] = []
                         for (name, file, size) in files {
                             try ProcessingControl.checkpoint()
-                            progress("Verificando guardado pendiente: \(name)", total > 0 ? done / total : 0)
+                            progress("Checking saved pending: \(name)", total > 0 ? done / total : 0)
                             let sha = try IntegrityManifest.digest(file) { completed in
-                                progress("Verificando guardado pendiente: \(name)", total > 0 ? (done + Double(completed)) / total : 0)
+                                progress("Checking saved pending: \(name)", total > 0 ? (done + Double(completed)) / total : 0)
                             }
                             entries.append(.init(name: name, sha256: sha, bytes: size))
                             done += Double(size)
@@ -80,7 +80,7 @@ enum PendingScanRecovery {
                     try ProcessingControl.checkpoint()
                     try FileManager.default.moveItem(at: folder, to: destination)
                     report.recoveredCount += 1
-                    progress("Captura recuperada sin reemplazar originales", 1)
+                    progress("Capture recovered without replacing originals", 1)
                 } catch is CancellationError { throw CancellationError() }
                 catch {
                     report.remainingCount += 1

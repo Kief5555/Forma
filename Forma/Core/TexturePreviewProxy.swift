@@ -165,7 +165,7 @@ enum TexturePreviewProxy {
                         kCGImageSourceShouldCacheImmediately:true] as CFDictionary),
                       let destination = CGImageDestinationCreateWithURL(staging.appendingPathComponent(name) as CFURL,
                         UTType.png.identifier as CFString, 1, nil) else {
-                    throw NSError(domain:"FormaPreview", code:1, userInfo:[NSLocalizedDescriptionKey:"No se pudo preparar la textura de pantalla."])
+                    throw NSError(domain:"FormaPreview", code:1, userInfo:[NSLocalizedDescriptionKey:"Could not prepare screen texture."])
                 }
                 CGImageDestinationAddImage(destination, image, nil)
                 guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }

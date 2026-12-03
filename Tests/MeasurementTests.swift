@@ -213,7 +213,7 @@ final class MeasurementTests: XCTestCase {
         try tap(local: b, on: surface, in: view, coordinator: coordinator)
         XCTAssertEqual(try XCTUnwrap(distances.last.flatMap { $0 }), 3, accuracy: 0.001)
 
-        let areaModeReset = expectation(description: "Cambiar de distancia a área limpia el resultado anterior")
+        let areaModeReset = expectation(description: "Switching to area clears the previous result")
         coordinator.update(url: url, measuring: true, wireframe: false, viewpoint: .front,
                            measureArea: true, onAreaMeasurement: { areas.append($0) },
                            onMeasurement: { value in distances.append(value); if value == nil { areaModeReset.fulfill() } })
@@ -230,14 +230,14 @@ final class MeasurementTests: XCTestCase {
         try tap(local: d, on: surface, in: view, coordinator: coordinator)
         XCTAssertEqual(try XCTUnwrap(areas.last.flatMap { $0 }), 6, accuracy: 0.002)
 
-        let disabledReset = expectation(description: "Desactivar medición limpia el área")
+        let disabledReset = expectation(description: "Disabling measurement clears the area")
         coordinator.update(url: url, measuring: false, wireframe: false, viewpoint: .front,
                            measureArea: true, onAreaMeasurement: { value in areas.append(value); if value == nil { disabledReset.fulfill() } },
                            onMeasurement: { distances.append($0) })
         await fulfillment(of: [disabledReset], timeout: 1)
         XCTAssertNil(areas.last.flatMap { $0 })
 
-        let distanceModeReset = expectation(description: "Regresar a distancia comienza una selección nueva")
+        let distanceModeReset = expectation(description: "Back to distance starts a new selection")
         coordinator.update(url: url, measuring: true, wireframe: false, viewpoint: .front,
                            measureArea: false, onAreaMeasurement: { areas.append($0) },
                            onMeasurement: { value in distances.append(value); if value == nil { distanceModeReset.fulfill() } })

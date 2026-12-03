@@ -41,7 +41,7 @@ struct HybridDeliveryReceipt: Codable {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         let value = try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
         guard value.scanID == scanID, value.processingRequest == request else {
-            throw HybridTransfer.TransferError.failed("El recibo no corresponde a esta captura y configuración.")
+            throw HybridTransfer.TransferError.failed("The receipt does not correspond to this capture and configuration.")
         }
         try value.validate()
         return value
@@ -58,11 +58,11 @@ struct HybridDeliveryReceipt: Codable {
     private func validate() throws {
         try lastStatus?.validate(jobID: jobID)
         if let pendingCommand, pendingCommand.jobID != jobID {
-            throw HybridTransfer.TransferError.failed("La orden guardada pertenece a otro trabajo.")
+            throw HybridTransfer.TransferError.failed("The saved order belongs to another job.")
         }
         if let relative = downloadedResultDirectory,
            !ScanStore.safeRelativePath(relative) || !relative.hasPrefix("results/") {
-            throw HybridTransfer.TransferError.failed("La carpeta del resultado guardado no es válida.")
+            throw HybridTransfer.TransferError.failed("The saved result folder is invalid.")
         }
     }
 }

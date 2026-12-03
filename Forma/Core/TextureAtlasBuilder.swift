@@ -72,12 +72,12 @@ enum TextureAtlasBuilder {
 
         var errorDescription: String? {
             switch self {
-            case .invalidConfiguration: return "El tamaño de página o su margen no es válido."
-            case .occupiedOutput: return "La carpeta de atlas ya existe. Usa una carpeta nueva."
-            case .invalidSource(let id, let reason): return "Fotografía \(id) no válida para el atlas: \(reason)"
-            case .invalidFace(let id): return "La cara \(id) tiene una fotografía o coordenadas de textura no válidas."
-            case .allocationFailed: return "No hay memoria suficiente para conservar los texeles de esta fotografía."
-            case .imageEncoding: return "No se pudo escribir la página de texturas sin pérdida."
+            case .invalidConfiguration: return "The page size or margin is not valid."
+            case .occupiedOutput: return "The atlas folder already exists. Use a new folder."
+            case .invalidSource(let id, let reason): return "Photo \(id) not valid for atlas: \(reason)"
+            case .invalidFace(let id): return "The \(id) side has a invalid picture or texture coordinates."
+            case .allocationFailed: return "There is not enough memory to keep the textures of this photograph."
+            case .imageEncoding: return "Could not write textures page without loss."
             }
         }
     }
@@ -124,7 +124,7 @@ enum TextureAtlasBuilder {
         for source in sources {
             guard sourceByID.updateValue(source, forKey: source.id) == nil,
                   source.pixelWidth > 0, source.pixelHeight > 0 else {
-                throw AtlasError.invalidSource(source.id, "identificador repetido o dimensiones vacías.")
+                throw AtlasError.invalidSource(source.id, "repeated identifier or empty dimensions.")
             }
         }
         let chartResult = try TextureChartBuilder.build(faces: faces,
@@ -313,7 +313,7 @@ enum TextureAtlasBuilder {
                   let image = CGImageSourceCreateImageAtIndex(container, 0, [kCGImageSourceShouldCache: false] as CFDictionary),
                   image.width == source.pixelWidth, image.height == source.pixelHeight,
                   (properties[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1 == 1 else {
-                throw AtlasError.invalidSource(source.id, "la imagen, orientación o dimensiones no coinciden con la calibración.")
+                throw AtlasError.invalidSource(source.id, "the image, orientation or dimensions do not match the calibration.")
             }
             let space = image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
             let profile = (space.copyICCData() as Data?) ?? Data((space.name as String? ?? "RGB").utf8)
@@ -347,7 +347,7 @@ enum TextureAtlasBuilder {
                 guard let container = CGImageSourceCreateWithURL(source.imageURL as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
                       let image = CGImageSourceCreateImageAtIndex(container, 0, [kCGImageSourceShouldCache: false] as CFDictionary),
                       image.width == source.pixelWidth, image.height == source.pixelHeight else {
-                    throw AtlasError.invalidSource(source.id, "la imagen cambió o no se pudo decodificar.")
+                    throw AtlasError.invalidSource(source.id, "the image changed or could not be decoded.")
                 }
                 guard let sourceMemory = calloc(sourceBytes, 1) else { throw AtlasError.allocationFailed }
                 defer { free(sourceMemory) }

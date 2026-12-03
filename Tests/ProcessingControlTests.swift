@@ -97,8 +97,8 @@ final class ProcessingControlTests: XCTestCase {
         let mesh = MeshSnapshot(vertices: [SIMD3<Float>(-0.2, -0.2, -2), SIMD3(0.2, -0.2, -2), SIMD3(0, 0.2, -2)], triangles: [0, 1, 2])
         Task.detached {
             do {
-                output.value = try await LiDARProcessingPipeline.process(mesh: mesh, datasetDirectory: root, duration: 1, mode: .lidar, control: control) { title, _ in
-                    if title == "Uniendo bordes compatibles sin perder superficies" {
+                output.value = try await LiDARProcessingPipeline.process(mesh: mesh, datasetDirectory: root, duration: 1, mode: .lidar, control: control) { _, fraction in
+                    if fraction == 0 {
                         starts.value += 1; control.requestPause()
                     }
                 }
@@ -123,8 +123,8 @@ final class ProcessingControlTests: XCTestCase {
         let control = ProcessingControl { if $0.phase == .paused { paused.fulfill() } }
         let mesh = MeshSnapshot(vertices: [SIMD3<Float>(-0.2, -0.2, -2), SIMD3(0.2, -0.2, -2), SIMD3(0, 0.2, -2)], triangles: [0, 1, 2])
         let worker = Task.detached {
-            try await LiDARProcessingPipeline.process(mesh: mesh, datasetDirectory: root, duration: 1, mode: .lidar, control: control) { title, _ in
-                if title == "Uniendo bordes compatibles sin perder superficies" { control.requestPause() }
+            try await LiDARProcessingPipeline.process(mesh: mesh, datasetDirectory: root, duration: 1, mode: .lidar, control: control) { _, fraction in
+                if fraction == 0 { control.requestPause() }
             }
         }
         Task {

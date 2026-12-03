@@ -18,11 +18,11 @@ Revisión editorial: 18 de octubre de 2026; incorporada sin cambiar sus propuest
 
 | Plataforma/área | Evidencia local | Consecuencia para la ficha |
 |---|---|---|
-| iOS/iPadOS | `ScanModels`, `LiDARCaptureView`, `ObjectScanView`, `RoomScanView`; mínimo iOS 18, familias iPhone/iPad en el generador | Espacios LiDAR, Objetos y Planos existen, condicionados por soporte nativo. No anunciar captura en cualquier iPhone/iPad. |
+| iOS/iPadOS | `ScanModels`, `LiDARCaptureView`, `ObjectScanView`, `RoomScanView`; mínimo iOS 27, familias iPhone/iPad en el generador | Espacios LiDAR, Objetos y Planos existen, condicionados por soporte nativo. No anunciar captura en cualquier iPhone/iPad. |
 | Objetos en iPhone | Reconstrucción Apple; detalle `reduced` disponible en el SDK móvil | No anunciar Raw/Full ni reconstrucción móvil 16K como prestación garantizada. |
 | Mac | `DesktopStore`, `DesktopPhotogrammetry`, `DesktopModelViewer`; mínimo macOS 14 | Recibe/importa fuentes RGB-D de Forma; no es captura con la cámara del Mac ni un importador genérico de cualquier conjunto JPEG. |
 | Hardware Mac | Worker Gaussian real en `build/GaussianDesktopWorker` es arm64; el ejecutable principal se ha compilado también universal | No afirmar soporte Intel para el flujo completo. Resolver elegibilidad y paquete comercial antes de publicar. |
-| Idiomas | Texto propio mayoritariamente escrito en español; no hay catálogos `.xcstrings`, `.strings` o `.lproj` de traducción en fuentes; `knownRegions` por sí solo no traduce | UI actual en español. es-MX es propuesta editorial de ficha; en-US es traducción de metadatos con aviso explícito del idioma actual, no una localización inglesa de la app. |
+| Idiomas | Texto de la app en inglés. El proyecto usa `en` como idioma de desarrollo. | Ficha propuesta en en-US. |
 | Offline | Motores locales y fuentes guardadas; `Mac/LocalAIModelStore` conserva instalación/cache del modelo existente | No se suben capturas para procesar. La restauración opcional en Mac necesita una descarga inicial si falta el modelo. No prometer todo offline desde la primera instalación. |
 | Calidad | Revisión `docs/GEOMETRY_QUALITY_20261018.txt`: filtro sintético mejora, sala antigua sin regiones aceptadas | Excluir “paredes perfectas”, “elimina gotelé”, exactitud milimétrica, velocidad/FPS de reconstrucción garantizados, “mejor que Polycam” y límites físicos inexistentes. |
 | Build | Funciones base en 0.9.4; revisión de arquitectura/accesibilidad build 21 preparada | Redactar y fotografiar únicamente la versión que finalmente se envíe a revisión; no reutilizar pruebas como assets comerciales. |
@@ -33,51 +33,8 @@ Revisión editorial: 18 de octubre de 2026; incorporada sin cambiar sus propuest
 
 ## 4. Metadatos propuestos por plataforma y localización
 
-Los bloques de descripción contienen texto plano para pegar, sin las marcas Markdown. Si se utiliza una ficha multiplataforma, decidir antes qué nombre/subtítulo se comparten y adaptar estos borradores: no cargar títulos incompatibles en un campo común. Los campos en-US están listos como propuesta de ficha **solo con el aviso de UI en español y capturas reales coherentes**; no marcar inglés como idioma de interfaz hasta traducirlo y verificarlo.
+Los bloques de descripción contienen texto plano para pegar, sin las marcas Markdown. Si se utiliza una ficha multiplataforma, decidir antes qué nombre/subtítulo se comparten y adaptar estos borradores: no cargar títulos incompatibles en un campo común. Los campos en-US son una propuesta para el binario en inglés. Usar capturas reales del build que se publique.
 
-### iOS / iPadOS — es-MX
-**Título:**
-
-```text
-Forma: Escaneo 3D local
-```
-**Subtítulo:**
-
-```text
-LiDAR y fotos sin nube
-```
-**Keywords:**
-
-```text
-fotogrametría,objetos,habitaciones,mallas,texturas,planos,exportar,modelado
-```
-**Promocional:**
-
-```text
-Captura espacios, reconstruye objetos y conserva tus originales. Explora y exporta modelos 3D con procesamiento local en dispositivos compatibles.
-```
-**Descripción:**
-
-```text
-Dale forma a lo real con el iPhone o iPad. Forma reúne captura de espacios con LiDAR, fotogrametría de objetos y planos de habitaciones, con procesamiento local y archivos que puedes conservar.
-
-ELIGE CÓMO CAPTURAR
-Espacios combina la malla LiDAR con fotografías para crear modelos con textura. Objetos utiliza la captura y reconstrucción local de Apple. Planos organiza muros, puertas y ventanas con RoomPlan.
-
-EXPLORA Y LLEVA TUS MODELOS CONTIGO
-Gira, amplía y alterna entre textura y geometría. Consulta medidas estimadas y exporta OBJ, PLY, STL o USDZ según el tipo de captura. Conserva las fuentes disponibles para volver a procesar sin sustituir el original.
-
-CONTINÚA EN TU MAC
-Envía fuentes a Forma Desktop por la red local para procesarlas en tu computadora. Para continuar necesitas Forma Desktop en un Mac compatible. No se necesita una cuenta de Forma ni subir las capturas a un servidor.
-
-OTRA FORMA DE EXPLORAR TUS CAPTURAS
-Entrena Gaussian 3D a partir de fotografías y cámaras calibradas guardadas. Puedes elegir resolución e iteraciones y continuar desde checkpoints disponibles. Esta representación visual no certifica medidas.
-
-COMPATIBILIDAD Y RESULTADOS
-Requiere iOS/iPadOS 18 o posterior y hardware compatible con el modo elegido. La captura de espacios y habitaciones necesita LiDAR; Objetos requiere compatibilidad con Object Capture y fotogrametría local. Revisa las capacidades en Dispositivo. La iluminación, el recorrido y los recursos del equipo influyen en el resultado. Las medidas son estimaciones. El procesamiento Metal puede requerir mantener Forma en primer plano.
-
-Interfaz actual en español. Compra única al descargar, con acceso completo y sin compras internas, suscripciones ni anuncios. El precio se muestra en la tienda.
-```
 ### iOS / iPadOS — en-US
 **Título:**
 
@@ -117,52 +74,9 @@ EXPLORE GAUSSIAN 3D
 Train Gaussian representations from saved photographs and calibrated cameras. Choose resolution and iteration settings, and continue from available checkpoints. Gaussian appearance is not certified measurement geometry.
 
 CHECK DEVICE SUPPORT
-Requires iOS/iPadOS 18 or later and hardware supported by the selected mode. Space and room capture need LiDAR. Objects needs Object Capture and local photogrammetry support. Check the Device screen before starting. Lighting, camera movement and available resources affect results. Measurements are estimates. Metal processing may require keeping Forma in the foreground.
+Requires iOS/iPadOS 27 or later and hardware supported by the selected mode. Space and room capture need LiDAR. Objects needs Object Capture and local photogrammetry support. Check the Device screen before starting. Lighting, camera movement and available resources affect results. Measurements are estimates. Metal processing may require keeping Forma in the foreground.
 
-The current interface is in Spanish. One purchase when downloading gives full access, with no in-app purchases, subscriptions or ads. See the store for the price.
-```
-### macOS — es-MX
-**Título:**
-
-```text
-Forma Desktop: 3D local
-```
-**Subtítulo:**
-
-```text
-Fotogrametría en tu Mac
-```
-**Keywords:**
-
-```text
-mallas,texturas,objetos,habitaciones,reconstrucción,gaussianas,exportar,modelado
-```
-**Promocional:**
-
-```text
-Continúa tus capturas de Forma en el Mac. Reconstruye desde las fuentes, revisa textura y geometría, y conserva resultados independientes del original.
-```
-**Descripción:**
-
-```text
-Dale a tus capturas un lugar para seguir trabajando. Forma Desktop recibe fuentes de Forma por la red local o importa carpetas RGB-D compatibles, y las procesa en tu Mac.
-
-RECONSTRUCCIÓN FOTOGRÁFICA LOCAL
-Reconstruye a partir de las fotografías de la captura. Elige entre los niveles de detalle disponibles del motor de Apple y ajusta sensibilidad, máscara y orden de imágenes. En el modo personalizado puedes elegir presupuestos de geometría y textura; son solicitudes al motor, no garantías de precisión ni del tamaño final.
-
-REVISA LO QUE HAS CREADO
-Explora el modelo, amplía detalles y cambia entre geometría, textura original y textura ligera de visualización. La copia ligera del visor no reduce los archivos de exportación. Abre la carpeta de resultados o comparte el modelo nativo según su formato.
-
-FUENTES Y COPIAS BAJO TU CONTROL
-Conserva fotografías, calibración y malla de origen. Los resultados derivados se guardan como copias independientes. Los procesos compatibles ofrecen pausa y cancelación manual; la fotogrametría de Apple tiene su propio comportamiento de interrupción.
-
-GAUSSIAN Y RESTAURACIÓN LOCAL
-Entrena Gaussian 3D desde fuentes calibradas y continúa desde checkpoints disponibles. La restauración opcional de texturas utiliza un modelo local: si aún no está instalado, necesita una descarga inicial; después procesa sin conexión.
-
-COMPATIBILIDAD
-Requiere macOS 14 o posterior. El flujo completo está orientado a Mac con Apple silicon; el motor Gaussian incluido requiere esa arquitectura. La fotogrametría se habilita donde Apple la admite. Se necesitan fuentes de captura compatibles; la app no escanea escenas con la cámara del Mac. La captura con iPhone requiere Forma para iOS en un dispositivo compatible. Memoria, almacenamiento y fotografías influyen en tiempo y resultado; no se certifica precisión física.
-
-Interfaz actual en español. Compra única al descargar, con acceso completo y sin compras internas, suscripciones ni anuncios. Consulta el precio en la tienda.
+One purchase when downloading gives full access, with no in-app purchases, subscriptions or ads. See the store for the price.
 ```
 ### macOS — en-US
 **Título:**
@@ -205,7 +119,7 @@ Train Gaussian 3D from calibrated sources and continue from available checkpoint
 COMPATIBILITY
 Requires macOS 14 or later. The complete workflow is intended for Apple silicon Macs; the included Gaussian worker requires that architecture. Photogrammetry is available where supported by Apple. Compatible capture sources are required: this app does not scan scenes using your Mac’s camera. iPhone capture requires Forma for iOS on a supported device. Memory, storage and input photos affect processing time and results. Physical accuracy is not certified.
 
-The current interface is in Spanish. One purchase when downloading gives full access, with no in-app purchases, subscriptions or ads. See the store for the price.
+One purchase when downloading gives full access, with no in-app purchases, subscriptions or ads. See the store for the price.
 ```
 ## 5. Validación automática de los campos
 
@@ -213,58 +127,48 @@ Comprobación simple con Python sobre estos valores: normalización NFC, caracte
 
 | Plataforma | Localización | Campo | Caracteres | Bytes UTF-8 | Resultado |
 |---|---|---|---:|---:|---|
-| iOS / iPadOS | es-MX | Título | 23 | 23 | Cumple |
-| iOS / iPadOS | es-MX | Subtítulo | 22 | 22 | Cumple |
-| iOS / iPadOS | es-MX | Keywords | 75 | 76 | Cumple |
-| iOS / iPadOS | es-MX | Promocional | 146 | 146 | Cumple |
-| iOS / iPadOS | es-MX | Descripción | 1761 | 1779 | Cumple |
 | iOS / iPadOS | en-US | Título | 23 | 23 | Cumple |
 | iOS / iPadOS | en-US | Subtítulo | 25 | 25 | Cumple |
 | iOS / iPadOS | en-US | Keywords | 79 | 79 | Cumple |
 | iOS / iPadOS | en-US | Promocional | 136 | 136 | Cumple |
-| iOS / iPadOS | en-US | Descripción | 1691 | 1693 | Cumple |
-| macOS | es-MX | Título | 23 | 23 | Cumple |
-| macOS | es-MX | Subtítulo | 23 | 24 | Cumple |
-| macOS | es-MX | Keywords | 80 | 81 | Cumple |
-| macOS | es-MX | Promocional | 151 | 153 | Cumple |
-| macOS | es-MX | Descripción | 2004 | 2038 | Cumple |
+| iOS / iPadOS | en-US | Descripción | 1654 | 1656 | Cumple |
 | macOS | en-US | Título | 24 | 24 | Cumple |
 | macOS | en-US | Subtítulo | 26 | 26 | Cumple |
 | macOS | en-US | Keywords | 75 | 75 | Cumple |
 | macOS | en-US | Promocional | 148 | 148 | Cumple |
-| macOS | en-US | Descripción | 1879 | 1881 | Cumple |
+| macOS | en-US | Descripción | 1842 | 1844 | Cumple |
 
 Validación adicional editorial: no se repite Forma/empresa/términos de título y subtítulo en el campo keywords correspondiente; no hay competidores, “app”, precios ni funciones ajenas en keywords. Las palabras son hipótesis de intención, no estimaciones de tráfico. Descripciones <4000 caracteres, promocionales <170 y títulos/subtítulos <30. No repetir el nombre de empresa cuando se defina; revisar entonces cualquier coincidencia nueva.
 
 ## 6. Guion de capturas — producción pendiente
 
-**No se han producido capturas comerciales en este encargo.** Son instrucciones de captura y composición. Usar la app funcionando, una versión concreta y resultados guardados reales, con derechos de uso y sin datos personales. No fabricar pantallas inglesas ni reemplazar detalles del modelo mediante retoque/IA. Mantener el icono y la identidad existentes. Un titular en-US sobre UI española debe seguir mostrándola tal cual y coincidir con el aviso de idioma.
+**No se han producido capturas comerciales en este encargo.** Son instrucciones de captura y composición. Usar la app funcionando, una versión concreta y resultados guardados reales, con derechos de uso y sin datos personales. No fabricar pantallas inglesas ni reemplazar detalles del modelo mediante retoque/IA. Mantener el icono y la identidad existentes.
 
 Apple permite hasta 10 capturas; se proponen 7 por plataforma. Las **1–3 tienen prioridad** porque pueden mostrarse en búsquedas: primero resultado, luego forma de obtenerlo, luego conservación/exportación. No usar una portada solo con logo. [Presentación del producto](https://developer.apple.com/app-store/product-page/) · [Metadatos precisos, §2.3](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata).
 
 ### iOS/iPadOS — siete capturas
 
-| Orden | Pantalla real y beneficio | Titular es-MX | Headline en-US | Prueba visual requerida |
-|---:|---|---|---|---|
-| **1** | Estudio 3D, modelo texturizado guardado; explorar un resultado propio | Tu captura, en tres dimensiones | Your capture, in three dimensions | Modelo completo con controles del visor visibles. Resultado real elegido tras revisar artefactos; no afirmar calidad universal. |
-| **2** | Espacios durante captura; comprender la adquisición | Recorre tu espacio con LiDAR | Walk your space with LiDAR | Escena y malla superpuesta reales en dispositivo con LiDAR, estado de captura visible; no simulador ni representación generada. |
-| **3** | Detalle > archivos/exportación; llevarse el trabajo | Conserva y exporta tus modelos | Keep and export your models | Opciones y formatos que existan en esa captura; nombres no personales y original conservado. |
-| 4 | Objetos, revisión de una captura terminada; digitalizar un objeto | Dale otra dimensión a tus objetos | Give your objects another dimension | Objeto rígido real reconstruido y estado de resultado; no render externo presentado como captura. |
-| 5 | Planos, revisión RoomPlan; organizar una habitación | Revisa la distribución del espacio | Review your room layout | Muros/puertas de la habitación real, sin superponer cotas certificadas; si aparecen medidas, mantener aviso de estimación. |
-| 6 | Gaussian 3D, visor de un resultado completado; otra representación | Explora tu captura con Gaussian 3D | Explore your capture in Gaussian 3D | Resultado real entrenado de fuentes conservadas. No usar una pantalla de configuración como prueba de resultado ni prometer malla métrica. |
-| 7 | Enviar a Forma Desktop, estado local; continuar en computadora | Sigue trabajando en tu Mac | Keep working on your Mac | Transferencia local realmente conectada o finalizada; Forma Desktop identificada como componente necesario en Mac, sin insinuar compra universal. No inventar un estado de conexión. |
+| Orden | Pantalla real y beneficio | Headline en-US | Prueba visual requerida |
+|---:|---|---|---|
+| **1** | Estudio 3D, modelo texturizado guardado; explorar un resultado propio | Your capture, in three dimensions | Modelo completo con controles del visor visibles. Resultado real elegido tras revisar artefactos; no afirmar calidad universal. |
+| **2** | Espacios durante captura; comprender la adquisición | Walk your space with LiDAR | Escena y malla superpuesta reales en dispositivo con LiDAR, estado de captura visible; no simulador ni representación generada. |
+| **3** | Detalle > archivos/exportación; llevarse el trabajo | Keep and export your models | Opciones y formatos que existan en esa captura; nombres no personales y original conservado. |
+| 4 | Objetos, revisión de una captura terminada; digitalizar un objeto | Give your objects another dimension | Objeto rígido real reconstruido y estado de resultado; no render externo presentado como captura. |
+| 5 | Planos, revisión RoomPlan; organizar una habitación | Review your room layout | Muros/puertas de la habitación real, sin superponer cotas certificadas; si aparecen medidas, mantener aviso de estimación. |
+| 6 | Gaussian 3D, visor de un resultado completado; otra representación | Explore your capture in Gaussian 3D | Resultado real entrenado de fuentes conservadas. No usar una pantalla de configuración como prueba de resultado ni prometer malla métrica. |
+| 7 | Enviar a Forma Desktop, estado local; continuar en computadora | Keep working on your Mac | Transferencia local realmente conectada o finalizada; Forma Desktop identificada como componente necesario en Mac, sin insinuar compra universal. No inventar un estado de conexión. |
 
 ### macOS — siete capturas
 
-| Orden | Pantalla real y beneficio | Titular es-MX | Headline en-US | Prueba visual requerida |
-|---:|---|---|---|---|
-| **1** | Visor Desktop con modelo guardado; inspección amplia | Tus capturas, en el Mac | Your captures, on your Mac | Ventana real, modelo texturizado, controles de vista visibles; no apariencia más detallada que el archivo exportado. |
-| **2** | Reconstrucción fotográfica; decidir cómo procesar | Elige cómo reconstruir | Choose how to reconstruct | Opciones reales Raw/Full/Custom y ajustes disponibles en la versión enviada. Mostrar presupuestos como ajustes, no como prueba de precisión. |
-| **3** | Resultado y exportación/Finder del propio modelo; conservar archivos | Conserva fuentes y resultados | Keep sources and results | Ventana real con exportación y resultado identificado; evitar información personal del Finder y mostrar la app como protagonista. |
-| 4 | Recepción local desde iPhone; flujo entre equipos | Del iPhone a tu red local | From iPhone to your local network | Estado real de recepción/completado. No mostrar claves de emparejamiento de una sesión activa ni anunciar USB sin validarlo para la distribución. |
-| 5 | Visor de geometría; separar superficie de textura | Revisa también la geometría | Inspect the geometry, too | Misma captura y encuadre al cambiar de material; no un antes/después que sugiera ruido eliminado. |
-| 6 | Gaussian Desktop; explorar representación entrenada | Otra vista de tus capturas | Another view of your captures | Resultado completado en Mac Apple silicon, controles reales y sin promesas de tiempo, memoria o precisión. |
-| 7 | Restauración local, copia terminada; conservar el original | Restaura una copia de la textura | Restore a copy of the texture | Mismo encuadre, sin retocar exportaciones. Solo producirla si una copia real muestra un beneficio defendible; si no, sustituir por panel de proceso con pausa manual y titular “Controla el procesamiento” / “Control processing”. |
+| Orden | Pantalla real y beneficio | Headline en-US | Prueba visual requerida |
+|---:|---|---|---|
+| **1** | Visor Desktop con modelo guardado; inspección amplia | Your captures, on your Mac | Ventana real, modelo texturizado, controles de vista visibles; no apariencia más detallada que el archivo exportado. |
+| **2** | Reconstrucción fotográfica; decidir cómo procesar | Choose how to reconstruct | Opciones reales Raw/Full/Custom y ajustes disponibles en la versión enviada. Mostrar presupuestos como ajustes, no como prueba de precisión. |
+| **3** | Resultado y exportación/Finder del propio modelo; conservar archivos | Keep sources and results | Ventana real con exportación y resultado identificado; evitar información personal del Finder y mostrar la app como protagonista. |
+| 4 | Recepción local desde iPhone; flujo entre equipos | From iPhone to your local network | Estado real de recepción/completado. No mostrar claves de emparejamiento de una sesión activa ni anunciar USB sin validarlo para la distribución. |
+| 5 | Visor de geometría; separar superficie de textura | Inspect the geometry, too | Misma captura y encuadre al cambiar de material; no un antes/después que sugiera ruido eliminado. |
+| 6 | Gaussian Desktop; explorar representación entrenada | Another view of your captures | Resultado completado en Mac Apple silicon, controles reales y sin promesas de tiempo, memoria o precisión. |
+| 7 | Restauración local, copia terminada; conservar el original | Restore a copy of the texture | Mismo encuadre, sin retocar exportaciones. Solo producirla si una copia real muestra un beneficio defendible; si no, sustituir por panel de proceso con pausa manual y titular “Controla el procesamiento” / “Control processing”. |
 
 **Preparación de assets:** seleccionar la familia de iPhone/iPad que exija Connect en el envío y verificar sus resoluciones vigentes; no deducirlas del modelo del simulador. Para Mac, propuesta 2560×1600 (16:10), tamaño admitido actualmente. No escalar ni recortar una captura que haga ilegibles o falsee controles. Producir versiones por dispositivo/idioma; confirmar requisitos de iPad porque el target incluye esa familia. [Especificaciones oficiales](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/).
 
@@ -275,8 +179,8 @@ Apple permite hasta 10 capturas; se proponen 7 por plataforma. Las **1–3 tiene
 - [ ] Confirmar elegibilidad de dispositivos en el paquete comercial: iOS exige soporte real por modo y `Config/Forma-Info.plist` no demuestra un filtro comercial de LiDAR. La UI de incompatibilidad no sustituye una ficha clara antes de comprar.
 - [ ] Resolver el ejecutable Mac universal con worker Gaussian arm64: no ofrecer el flujo completo a Intel sin soporte validado; alinear requisitos, empaquetado y ficha. No es una tarea de implementación de este ASO.
 - [ ] Validar captura, RoomPlan, Gaussian, exportación y transferencia en los equipos que se anuncien, y distinguir iPhone de iPad. Los builds y pruebas sintéticas previas no certifican calidad física.
-- [ ] Revisar interfaz en español para México; no afirmar una traducción inglesa completa. Si se decide traducir, localizar UI, permisos, errores, ayuda y accesibilidad antes de anunciar inglés. La ficha localizada no localiza el binario. [Localización de información](https://developer.apple.com/help/app-store-connect/manage-app-information/localize-app-information/).
-- [ ] Producir las siete capturas reales por plataforma y variantes es-MX/en-US; ningún storyboard es un asset terminado. Guardar origen, build, dispositivo, idioma, permiso de uso y encuadre por imagen.
+- [ ] Revisar la interfaz, los permisos, los errores, la ayuda y la accesibilidad en el binario en inglés. [Localización de información](https://developer.apple.com/help/app-store-connect/manage-app-information/localize-app-information/).
+- [ ] Producir las siete capturas reales por plataforma en inglés; ningún storyboard es un asset terminado. Guardar origen, build, dispositivo, idioma, permiso de uso y encuadre por imagen.
 - [ ] Verificar derivados del icono aprobado (incluida entrega Mac); no se necesita un rediseño. Preview de video opcional, no bloqueante ni producido.
 - [ ] Disponer de URL real de soporte, contacto y política de privacidad; completar formularios de privacidad, clasificación por edades, derechos, licencias del motor/modelo y requisitos de exportación. No marcar “sin datos” solo por usar procesamiento local sin revisar todos los flujos.
 - [ ] Revisar permisos de red local/cámara y comportamiento offline, incluida la descarga inicial opcional del modelo de textura en Mac. No prometer ausencia absoluta de internet en instalación inicial.

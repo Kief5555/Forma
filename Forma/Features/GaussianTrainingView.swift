@@ -38,18 +38,18 @@ struct GaussianTrainingView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     Image(systemName: "sparkles.rectangle.stack").font(.system(size: 45, weight: .light)).foregroundStyle(accent)
                     Text("Gaussian Splatting").font(.largeTitle.bold())
-                    Text("Entrena una representación fotométrica real de tu captura con la GPU Metal del iPhone.")
+                    Text("Train a Gaussian model from your calibrated photos using this device’s GPU.")
                         .foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 8) {
                         Label(trainer.energyLabel, systemImage: "bolt")
                             .font(.subheadline).foregroundStyle(accent)
-                        Text("Sin pausas por avisos de memoria o temperatura y sin esperas añadidas entre pasos. Guarda el avance periódicamente. Puedes pausar manualmente cuando quieras.")
+                        Text("No pauses for memory or temperature warnings and no additional waits between steps. Save the progress periodically. You can pause manually whenever you want.")
                             .font(.caption).foregroundStyle(.secondary)
                         Text(trainer.executionNotice).font(.caption).foregroundStyle(.secondary)
                     }
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Configuración de entrenamiento").font(.headline)
-                        Menu("Aplicar ajuste rápido") {
+                        Text("Training Settings").font(.headline)
+                        Menu("Apply quick adjustment") {
                             ForEach(GaussianTrainingPreset.allCases) { preset in
                                 Button(preset.title) {
                                     preset.apply(iterations: &iterations, downscale: &downscale,
@@ -59,22 +59,22 @@ struct GaussianTrainingView: View {
                         }.accessibilityIdentifier("gaussianQualityPresets")
                         Text(GaussianTrainingPreset.explanation).font(.caption).foregroundStyle(.secondary)
                         if trainer.checkpointURL != nil || selectedCheckpoint != nil {
-                            Text("Al continuar, los ajustes rápidos cambian solo los pasos y conservan el factor actual. Debe coincidir con el checkpoint.")
+                            Text("When continuing, quick settings change only the steps and retain the current factor. You must match the checkpoint.")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         HStack {
-                            Text("Objetivo de iteraciones")
+                            Text("Iteration objective")
                             Spacer()
                             TextField("3000", text: $iterations).keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 110)
                         }
                         HStack {
-                            Text("Factor de reducción")
+                            Text("Reduction factor")
                             Spacer()
                             TextField("1", text: $downscale).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 80)
                         }
-                        Text("1 usa toda la resolución capturada. 2 reduce cada eje a la mitad. Más resolución necesita más memoria y tiempo. No se imponen cuotas de capturas ni de gaussianas.")
+                        Text("1 uses all the resolution captured. 2 reduces each axis by half. More resolution needs more memory and time. No capture quotas or Gaussian quotas are imposed.")
                             .font(.caption).foregroundStyle(.secondary)
-                        Button(selectedCheckpoint == nil ? "Seleccionar checkpoint para continuar" : "Checkpoint seleccionado") { selectingCheckpoint = true }
+                        Button(selectedCheckpoint == nil ? "Select checkpoint to continue" : "Checkpoint Selected") { selectingCheckpoint = true }
                             .font(.subheadline).foregroundStyle(accent)
                     }
                     .padding(20).background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 20))
@@ -82,9 +82,9 @@ struct GaussianTrainingView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(trainer.message).font(.subheadline)
                         if trainer.iteration > 0 {
-                            Text("\(trainer.iteration) pasos · \(trainer.splatCount.formatted()) gaussianas")
+                            Text("\(trainer.iteration) steps · \(trainer.splatCount.formatted()) Gaussians")
                                 .font(.system(.title3, design: .monospaced))
-                            Text(String(format: "%.0f ms por paso", trainer.milliseconds)).font(.caption).foregroundStyle(.secondary)
+                            Text(String(format: "%.0f ms per step", trainer.milliseconds)).font(.caption).foregroundStyle(.secondary)
                         }
                         if trainer.phase == .running || trainer.phase == .exporting {
                             ProgressView(value: trainer.progressFraction).tint(accent)
@@ -93,27 +93,27 @@ struct GaussianTrainingView: View {
                                 .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         }
                         if trainer.pauseRequested {
-                            Text("Pausando al terminar el bloque actual y guardar el checkpoint…")
+                            Text("Pausing at the end of the current block and saving the checkpoint…")
                                 .font(.caption).foregroundStyle(accent)
                         }
                         if trainer.memoryWarningCount > 0 {
-                            Text("Avisos de memoria: \(trainer.memoryWarningCount). El entrenamiento continúa a la resolución elegida.")
+                            Text("Memory warnings: \(trainer.memoryWarningCount) . The training continues to the chosen resolution.")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         actions
                     }
                     if let checkpoint = trainer.checkpointURL {
-                        ShareLink(item: checkpoint) { Label("Compartir checkpoint", systemImage: "square.and.arrow.up") }
+                        ShareLink(item: checkpoint) { Label("Share Checkpoint", systemImage: "square.and.arrow.up") }
                             .font(.subheadline).foregroundStyle(accent)
                     }
-                    Text("El visor PLY conserva armónicos esféricos de grado 3; SPLAT complementario usa color base de grado 0. Los splats no son una malla imprimible ni certifican exactitud métrica. iOS conserva el control de la memoria, la temperatura y la ejecución en segundo plano.")
+                    Text("The PLY viewer retains grade 3 spherical harmonics; complementary SPLAT uses grade 0 base color. Splatts are not a printable mesh or certify metric accuracy. iOS retains control of memory, temperature, and background execution.")
                         .font(.caption).foregroundStyle(.secondary)
                 }.padding(24)
             }
             .background(Color(red: 0.063, green: 0.067, blue: 0.075))
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Cerrar") { dismiss() }.foregroundStyle(.white)
+                    Button("Close") { dismiss() }.foregroundStyle(.white)
                 }
             }
         }
@@ -133,11 +133,11 @@ struct GaussianTrainingView: View {
                     try FileManager.default.copyItem(at: url, to: local)
                     if let copiedCheckpoint { try? FileManager.default.removeItem(at: copiedCheckpoint) }
                     copiedCheckpoint = local; selectedCheckpoint = local
-                } catch { importError = "No se pudo importar: \(error.localizedDescription)" }
+                } catch { importError = "Couldn’t import the checkpoint: \(error.localizedDescription)" }
             } else if case .failure(let error) = result { importError = error.localizedDescription }
         }
         .alert("Checkpoint", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
-            Button("Entendido") { importError = nil }
+            Button("OK") { importError = nil }
         } message: { Text(importError ?? "") }
     }
 
@@ -145,7 +145,7 @@ struct GaussianTrainingView: View {
         switch trainer.phase {
         case .settings, .failed, .ready:
             if let result = trainer.result, trainer.phase == .ready {
-                Button { onComplete(result) } label: { Label("Guardar gaussianas", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity) }
+                Button { onComplete(result) } label: { Label("Save Gaussian Model", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent).tint(accent)
             }
             Button {
@@ -154,21 +154,21 @@ struct GaussianTrainingView: View {
                 trainer.start(datasetURL: datasetURL, iterations: count, downscale: reduction,
                               resumeURL: trainer.checkpointURL ?? selectedCheckpoint)
             } label: {
-                Text(trainer.phase == .ready ? "Continuar desde checkpoint" : "Entrenar en este iPhone").frame(maxWidth: .infinity)
+                Text(trainer.phase == .ready ? "Continue from checkpoint" : "Train on this iPhone").frame(maxWidth: .infinity)
             }.buttonStyle(.borderedProminent).tint(accent)
         case .running:
             HStack {
-                Button("Pausar y guardar estado") { trainer.pause() }.buttonStyle(.bordered).disabled(trainer.pauseRequested)
-                Button("Terminar y exportar") { trainer.stopAndExport() }.buttonStyle(.borderedProminent).tint(accent).disabled(trainer.pauseRequested)
+                Button("Pause and Save Status") { trainer.pause() }.buttonStyle(.bordered).disabled(trainer.pauseRequested)
+                Button("Finish and export") { trainer.stopAndExport() }.buttonStyle(.borderedProminent).tint(accent).disabled(trainer.pauseRequested)
             }
-            Button("Detener y conservar estado") { trainer.cancel() }.font(.caption)
+            Button("Stop and store state") { trainer.cancel() }.font(.caption)
         case .paused:
             HStack {
-                Button("Continuar") { trainer.resume() }
+                Button("Continue") { trainer.resume() }
                     .buttonStyle(.borderedProminent).tint(accent).disabled(trainer.pauseRequested)
-                Button("Exportar") { trainer.stopAndExport() }.buttonStyle(.bordered).disabled(trainer.pauseRequested)
+                Button("Export") { trainer.stopAndExport() }.buttonStyle(.bordered).disabled(trainer.pauseRequested)
             }
-            Button("Detener y conservar estado") { trainer.cancel() }.font(.caption)
+            Button("Stop and store state") { trainer.cancel() }.font(.caption)
         case .exporting:
             EmptyView()
         }

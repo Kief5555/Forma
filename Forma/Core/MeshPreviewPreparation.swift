@@ -6,7 +6,7 @@ import QuartzCore
 enum MeshPreviewTextureMode: String, CaseIterable, Identifiable, Sendable {
     case lightweight, original
     var id: String { rawValue }
-    var title: String { self == .original ? "Textura original" : "Textura ligera" }
+    var title: String { self == .original ? "Original Texture" : "Lightweight Texture" }
 }
 
 /// Import/preparation is serialized to avoid two closing/opening views decoding
@@ -36,7 +36,7 @@ enum MeshPreviewPreparation {
         if textureMode == .original { proxy = .init(url: url, adapted: false) }
         else { proxy = try TexturePreviewProxy.prepare(url, budgetBytes: texturePreviewBudgetBytes, checkCancellation: checkCancellation) }
         guard let source = SCNSceneSource(url: proxy.url,options: nil) else {
-            throw failure("SceneKit no pudo leer el archivo del modelo.")
+            throw failure("SceneKit could not read the model file.")
         }
         var loadingError: Error?
         let scene = source.scene(options: [.convertUnitsToMeters: NSNumber(value: 1),.convertToYUp: true]) { _,_,error,abort in
@@ -45,7 +45,7 @@ enum MeshPreviewPreparation {
             catch { loadingError = error; abort.pointee = true }
         }
         try checkCancellation()
-        guard let scene else { throw loadingError ?? failure("El modelo no contiene una escena válida.") }
+        guard let scene else { throw loadingError ?? failure("The model does not contain a valid scene.") }
         if url.pathExtension.lowercased() == "obj" {
             _ = try ImportedMeshBatching.consolidate(in: scene, checkCancellation: checkCancellation)
         }
@@ -123,7 +123,7 @@ enum MeshPreviewPreparation {
         guard hasSurface,low.x.isFinite,low.y.isFinite,low.z.isFinite,
               high.x.isFinite,high.y.isFinite,high.z.isFinite,largest.isFinite,largest > 0,
               (2.4/largest).isFinite else {
-            throw failure("El archivo no contiene superficies 3D visibles con dimensiones válidas.")
+            throw failure("The file does not contain visible 3D surfaces with valid dimensions.")
         }
         return Prepared(content: content,low: low,high: high,materialSets: materialSets)
     }

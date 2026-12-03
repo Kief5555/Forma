@@ -68,7 +68,7 @@ final class SavedScanRefinementTests: XCTestCase {
         let refined = try XCTUnwrap(refinedSave,store.error ?? "")
         XCTAssertNotEqual(refined.id,original.id)
         XCTAssertEqual(refined.sourceScanID,original.id)
-        XCTAssertTrue(refined.name.contains("Refinada"))
+        XCTAssertTrue(refined.name.contains("Refined"))
         XCTAssertEqual(store.scans.count,2)
         let report = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: store.directory(for: refined).appendingPathComponent("informe.json"))) as? [String: Any])
         XCTAssertEqual(report["representation"] as? String,"geometry","A neutral package is not a photographic texture")

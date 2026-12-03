@@ -59,10 +59,10 @@ enum LiDARTextureBaker {
 
         var errorDescription: String? {
             switch self {
-            case .invalidMesh(let reason): return "Malla no válida para texturizar: \(reason)"
-            case .invalidFrame(let reason): return "Fotograma no válido para texturizar: \(reason)"
-            case .occupiedOutput: return "El paquete de texturas ya contiene archivos de salida. Usa otra carpeta."
-            case .imageEncoding: return "No se pudo conservar la fotografía a su resolución original."
+            case .invalidMesh(let reason): return "Not valid for texturizing: \(reason)"
+            case .invalidFrame(let reason): return "Photograph not valid for texturizing: \(reason)"
+            case .occupiedOutput: return "The texture package already contains output files. Use another folder."
+            case .imageEncoding: return "The photograph could not be retained at its original resolution."
             }
         }
     }
@@ -92,11 +92,11 @@ enum LiDARTextureBaker {
         progress(0)
         try ProcessingControl.checkpoint()
         guard !mesh.vertices.isEmpty, !mesh.triangles.isEmpty, mesh.triangles.count % 3 == 0 else {
-            throw BakeError.invalidMesh("se necesitan vértices y triángulos completos.")
+            throw BakeError.invalidMesh("full vertices and triangles are needed.")
         }
         guard mesh.vertices.allSatisfy({ $0.x.isFinite && $0.y.isFinite && $0.z.isFinite }),
               mesh.triangles.allSatisfy({ Int($0) < mesh.vertices.count }) else {
-            throw BakeError.invalidMesh("coordenadas no finitas o índices fuera de rango.")
+            throw BakeError.invalidMesh("non-finite coordinates or out-of-range indexes.")
         }
         let fileManager = FileManager.default
         let finalOBJ = outputDirectory.appendingPathComponent("modelo.obj")
@@ -119,7 +119,7 @@ enum LiDARTextureBaker {
             if $0.record.id != $1.record.id { return $0.record.id < $1.record.id }
             return $0.record.rgbFile < $1.record.rgbFile
         }
-        let faces = faceGeometry(mesh)
+        let faces = try faceGeometry(mesh)
         // A neutral export needs no acceleration structure or photographic analysis.
         let visibility = frames.isEmpty ? nil : try MeshVisibility(mesh: mesh, faces: faces)
         progress(0.05)
@@ -147,17 +147,28 @@ enum LiDARTextureBaker {
         }
         let selectionSeconds = ProcessInfo.processInfo.systemUptime - selectionStart
         let coherenceStart = ProcessInfo.processInfo.systemUptime
-        let coherence = try makeCoherent(mesh: mesh, faces: faces, frames: frames, visibility: visibility,
-                                         datasetDirectory: datasetDirectory, assignments: &assignments,
-                                         scores: scores, uvs: &faceUVs) { fraction in
-            progress(0.77 + 0.07 * fraction)
+        let neighbors: [SIMD3<Int>]
+        let coherence: (before: Int, after: Int, changed: Int)
+        if let visibility,
+           let first = assignments.first(where: { $0 >= 0 }),
+           assignments.contains(where: { $0 >= 0 && $0 != first }) {
+            neighbors = try smoothNeighbors(mesh: mesh, faces: faces)
+            coherence = try makeCoherent(mesh: mesh, faces: faces, frames: frames, visibility: visibility,
+                                         neighbors: neighbors, datasetDirectory: datasetDirectory,
+                                         assignments: &assignments, scores: scores, uvs: &faceUVs) { fraction in
+                progress(0.77 + 0.07 * fraction)
+            }
+        } else {
+            neighbors = []
+            coherence = (0, 0, 0)
         }
         let coherenceSeconds = ProcessInfo.processInfo.systemUptime - coherenceStart
 
-        let usedFrames = Set(assignments.filter { $0 >= 0 }).sorted()
+        let usedFrames = Set(assignments.lazy.filter { $0 >= 0 }).sorted()
         let photometricStart = ProcessInfo.processInfo.systemUptime
         let photometric = try harmonizeSeams(mesh: mesh, faces: faces, frames: frames,
-                                            visibility: visibility, assignments: assignments,
+                                            visibility: visibility, assignments: assignments, used: usedFrames,
+                                            neighbors: neighbors,
                                             datasetDirectory: datasetDirectory)
         let photometricSeconds = ProcessInfo.processInfo.systemUptime - photometricStart
         progress(0.88)
@@ -168,10 +179,10 @@ enum LiDARTextureBaker {
             try ProcessingControl.checkpoint()
             let camera = frames[frameIndex]
             let gain = photometric.gains[frameIndex] ?? 1
-            let name = gain < 1 - 0.000001
-                ? try correctedImage(camera, gain: gain, frameIndex: frameIndex, directory: sourceTextures)
-                : try preserveImage(camera, frameIndex: frameIndex, directory: sourceTextures)
-            atlasSources.append(.init(id: frameIndex, imageURL: sourceTextures.appendingPathComponent(name),
+            let imageURL = gain < 1 - 0.000001
+                ? sourceTextures.appendingPathComponent(try correctedImage(camera, gain: gain, frameIndex: frameIndex, directory: sourceTextures))
+                : try portableImageURL(camera, frameIndex: frameIndex, directory: sourceTextures)
+            atlasSources.append(.init(id: frameIndex, imageURL: imageURL,
                                       pixelWidth: camera.record.imageWidth, pixelHeight: camera.record.imageHeight))
             progress(0.88 + 0.05 * Double(index + 1) / Double(max(1, usedFrames.count)))
         }
@@ -261,8 +272,9 @@ enum LiDARTextureBaker {
         var normal: SIMD3<Float>
     }
 
-    private static func faceGeometry(_ mesh: MeshSnapshot) -> [FaceGeometry] {
-        stride(from: 0, to: mesh.triangles.count, by: 3).map { index in
+    private static func faceGeometry(_ mesh: MeshSnapshot) throws -> [FaceGeometry] {
+        try stride(from: 0, to: mesh.triangles.count, by: 3).map { index in
+            if index & 1023 == 0 { try ProcessingControl.checkpoint() }
             let a = mesh.vertices[Int(mesh.triangles[index])]
             let b = mesh.vertices[Int(mesh.triangles[index + 1])]
             let c = mesh.vertices[Int(mesh.triangles[index + 2])]
@@ -356,13 +368,12 @@ enum LiDARTextureBaker {
     /// Geometry identifies correspondence: both colors come from the exact same
     /// world point. Photographs with no visible shared edge never share a gain.
     private static func harmonizeSeams(mesh: MeshSnapshot, faces: [FaceGeometry], frames: [FrameCamera],
-                                       visibility: MeshVisibility?, assignments: [Int],
+                                       visibility: MeshVisibility?, assignments: [Int], used: [Int],
+                                       neighbors: [SIMD3<Int>],
                                        datasetDirectory: URL) throws -> PhotometricHarmonizer.Result {
-        let used = Set(assignments.filter { $0 >= 0 }).sorted()
         guard used.count > 1, let visibility else {
             return try PhotometricHarmonizer.harmonize(frameIndices: used, links: [])
         }
-        let neighbors = try smoothNeighbors(mesh: mesh, faces: faces)
         var segments: [FramePair: [SeamSegment]] = [:]
         for face in faces.indices where assignments[face] >= 0 {
             if face & 1023 == 0 { try ProcessingControl.checkpoint() }
@@ -556,7 +567,7 @@ enum LiDARTextureBaker {
                     kCGImageSourceThumbnailMaxPixelSize: 1024,
                     kCGImageSourceShouldCacheImmediately: true
                   ] as CFDictionary) else {
-                throw BakeError.invalidFrame("no se pudo analizar la fotografía \(camera.record.rgbFile).")
+                throw BakeError.invalidFrame("photography \(camera.record.rgbFile) could not be analyzed.")
             }
             width = image.width
             height = image.height
@@ -634,11 +645,9 @@ enum LiDARTextureBaker {
     /// smooth manifold edges, and >=95% of each face's best score are admissible.
     /// Neither UVs nor photographs are warped, blurred, blended or color-corrected.
     private static func makeCoherent(mesh: MeshSnapshot, faces: [FaceGeometry], frames: [FrameCamera],
-                                     visibility: MeshVisibility?, datasetDirectory: URL,
+                                     visibility: MeshVisibility, neighbors: [SIMD3<Int>], datasetDirectory: URL,
                                      assignments: inout [Int], scores: [Float], uvs: inout [FaceUV],
                                      progress: (Double) -> Void) throws -> (before: Int, after: Int, changed: Int) {
-        guard Set(assignments.filter { $0 >= 0 }).count > 1, let visibility else { return (0, 0, 0) }
-        let neighbors = try smoothNeighbors(mesh: mesh, faces: faces)
         func boundaryCount(_ labels: [Int]) -> Int {
             var count = 0
             for face in faces.indices where labels[face] >= 0 {
@@ -798,7 +807,7 @@ enum LiDARTextureBaker {
                   abs(transform.columns.1.w) < 0.000001,
                   abs(transform.columns.2.w) < 0.000001,
                   abs(transform.columns.3.w - 1) < 0.000001 else {
-                throw BakeError.invalidFrame("calibración o dimensiones incorrectas en \(record.id).")
+                throw BakeError.invalidFrame("incorrect calibration or dimensions in \(record.id) .")
             }
             self.record = record
             worldToCamera = simd_inverse(transform)
@@ -817,7 +826,7 @@ enum LiDARTextureBaker {
                       let imageHeight = properties[kCGImagePropertyPixelHeight] as? NSNumber,
                       imageWidth.intValue == record.imageWidth, imageHeight.intValue == record.imageHeight,
                       (properties[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1 == 1 else {
-                    throw BakeError.invalidFrame("la imagen \(record.rgbFile) no coincide con el raster nativo calibrado.")
+                    throw BakeError.invalidFrame("image \(record.rgbFile) does not match the calibrated native raster.")
                 }
                 imageURL = url
                 imageType = CGImageSourceGetType(source) as String?
@@ -858,13 +867,13 @@ enum LiDARTextureBaker {
         init?(_ frame: RGBDFrameRecord, datasetDirectory: URL) throws {
             guard let name = frame.depthFile else { return nil }
             guard let width = frame.depthWidth, let height = frame.depthHeight, width > 0, height > 0 else {
-                throw BakeError.invalidFrame("dimensiones de profundidad incorrectas en \(frame.id).")
+                throw BakeError.invalidFrame("incorrect depth dimensions in \(frame.id) .")
             }
             let (count, overflow) = width.multipliedReportingOverflow(by: height)
             let (byteCount, byteOverflow) = count.multipliedReportingOverflow(by: 4)
-            guard !overflow, !byteOverflow else { throw BakeError.invalidFrame("dimensiones de profundidad desbordadas.") }
+            guard !overflow, !byteOverflow else { throw BakeError.invalidFrame("depth dimensions overflowed.") }
             let data = try Data(contentsOf: localFile(name, in: datasetDirectory), options: .mappedIfSafe)
-            guard data.count == byteCount else { throw BakeError.invalidFrame("longitud del mapa de profundidad de \(frame.id).") }
+            guard data.count == byteCount else { throw BakeError.invalidFrame("depth map length of \(frame.id) .") }
             self.width = width
             self.height = height
             values = data.withUnsafeBytes { buffer in
@@ -872,7 +881,7 @@ enum LiDARTextureBaker {
             }
             if let name = frame.confidenceFile {
                 let confidence = try Data(contentsOf: localFile(name, in: datasetDirectory), options: .mappedIfSafe)
-                guard confidence.count == count else { throw BakeError.invalidFrame("longitud del mapa de confianza de \(frame.id).") }
+                guard confidence.count == count else { throw BakeError.invalidFrame("confidence map length of \(frame.id) .") }
                 self.confidence = confidence
             }
         }
@@ -897,31 +906,34 @@ enum LiDARTextureBaker {
         let root = root.standardizedFileURL.resolvingSymlinksInPath()
         let url = root.appendingPathComponent(path).standardizedFileURL.resolvingSymlinksInPath()
         guard !path.isEmpty, !path.hasPrefix("/"), url.path.hasPrefix(root.path + "/") else {
-            throw BakeError.invalidFrame("una ruta de archivo sale del directorio de captura.")
+            throw BakeError.invalidFrame("a file path exits the capture directory.")
         }
         return url
     }
 
-    private static func preserveImage(_ camera: FrameCamera, frameIndex: Int, directory: URL) throws -> String {
+    private static func portableImageURL(_ camera: FrameCamera, frameIndex: Int, directory: URL) throws -> URL {
         guard let imageURL = camera.imageURL else { throw BakeError.imageEncoding }
         let stem = String(format: "camera_%06d", frameIndex)
         if camera.imageType == UTType.jpeg.identifier || camera.imageType == UTType.png.identifier {
-            let name = stem + (camera.imageType == UTType.jpeg.identifier ? ".jpg" : ".png")
-            try FileManager.default.copyItem(at: imageURL, to: directory.appendingPathComponent(name))
-            return name
+            let ext = camera.imageType == UTType.jpeg.identifier ? "jpg" : "png"
+            // The atlas reads source files and copies only those used as dedicated textures.
+            if imageURL.pathExtension.lowercased() == ext { return imageURL }
+            let normalized = directory.appendingPathComponent(stem + "." + ext)
+            try FileManager.default.copyItem(at: imageURL, to: normalized)
+            return normalized
         }
         // Other ImageIO formats become portable lossless PNG at exactly the
         // original dimensions. The captured source remains untouched in RGB-D.
-        let name = stem + ".png"
+        let url = directory.appendingPathComponent(stem + ".png")
         guard let source = CGImageSourceCreateWithURL(imageURL as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCache: false] as CFDictionary),
               image.width == camera.record.imageWidth, image.height == camera.record.imageHeight,
-              let destination = CGImageDestinationCreateWithURL(directory.appendingPathComponent(name) as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+              let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
             throw BakeError.imageEncoding
         }
         CGImageDestinationAddImage(destination, image, [kCGImagePropertyOrientation: 1] as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { throw BakeError.imageEncoding }
-        return name
+        return url
     }
 
     private static func writeMaterials(_ textures: [Int: String], to url: URL) throws {

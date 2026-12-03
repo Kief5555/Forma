@@ -7,9 +7,9 @@ enum GaussianTrainingPreset: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .preview: return "Vista previa"
-        case .balanced: return "Equilibrado"
-        case .detail: return "Más detalle"
+        case .preview: return "Preview"
+        case .balanced: return "Balanced"
+        case .detail: return "More detail"
         }
     }
     var iterations: Int {
@@ -24,5 +24,5 @@ enum GaussianTrainingPreset: String, CaseIterable, Identifiable {
         iterations = String(self.iterations)
         if !preservingScale { downscale = String(format: "%g", self.downscale) }
     }
-    static let explanation = "Vista previa: 1.000 pasos, factor 2. Equilibrado: 3.000, factor 1. Más detalle: 10.000, factor 1. Son puntos de partida editables: más pasos no garantizan mejor apariencia ni precisión geométrica."
+    static let explanation = "Preview: 1,000 steps, factor 2. Balanced: 3,000, factor 1. More detail: 10,000, factor 1. They are editable starting points: more steps do not guarantee better appearance or geometric accuracy."
 }

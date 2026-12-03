@@ -6,7 +6,7 @@ struct FormaDesktopApp: App {
     var body: some Scene {
         WindowGroup("Forma Desktop") { DesktopContentView(store: store).frame(minWidth: 1000, minHeight: 680) }
             .commands {
-                CommandGroup(after: .newItem) { Button("Importar fuentes RGB-D…") { store.chooseImport() }.keyboardShortcut("o") }
+                CommandGroup(after: .newItem) { Button("Import RGB-D source files…") { store.chooseImport() }.keyboardShortcut("o") }
             }
     }
 }

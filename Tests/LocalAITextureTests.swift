@@ -161,10 +161,10 @@ final class LocalAITextureTests: XCTestCase {
             if state.phase == .paused && state.revision == 2 { paused.fulfill() }
         }
         let coordinator = ProcessingActivityCoordinator.shared
-        let lease = await coordinator.begin(id: id, title: "Forma · Prueba IA", onAction: { action in
+        let lease = await coordinator.begin(id: id, title: "Forma · AI Test", onAction: { action in
             if action == "pause" { gate.requestPause() } else if action == "resume" { gate.resume() }
         }, onExpiration: { gate.cancel() })
-        defer { gate.cancel(); coordinator.finish(id: id, success: false, status: "Prueba finalizada") }
+        defer { gate.cancel(); coordinator.finish(id: id, success: false, status: "Test completed") }
         guard lease.canContinueInBackground else {
             let note = XCTAttachment(string: lease.backgroundReason); note.name = "continued-processing-unavailable"; note.lifetime = .keepAlways; add(note)
             throw XCTSkip("No grant from iOS: \(lease.backgroundReason)")
@@ -187,7 +187,7 @@ final class LocalAITextureTests: XCTestCase {
                 if background { inBackground += 1 }
                 await MainActor.run {
                     coordinator.update(id: id, progress: Double(index + 1) / Double(inferences),
-                        status: "Bloque \(index + 1) de \(inferences)", phase: "running", energyLabel: "Prueba CPU · actividad objetivo 50 %")
+                        status: "Block \(index + 1) of \(inferences)", phase: "running", energyLabel: "CPU test · target activity 50 %")
                 }
                 try FileManager.default.removeItem(at: output)
             }
@@ -198,7 +198,7 @@ final class LocalAITextureTests: XCTestCase {
         await fulfillment(of: [paused], timeout: 20)
         let acknowledgedPause = gate.snapshot.phase == .paused
         XCTAssertTrue(acknowledgedPause)
-        coordinator.update(id: id, progress: 0, status: "Pausa de prueba confirmada", phase: "paused", energyLabel: "Actividad objetivo 50 %")
+        coordinator.update(id: id, progress: 0, status: "Confirmed test break", phase: "paused", energyLabel: "Target activity 50 %")
         _ = try await FormaProcessingActionIntent(jobID: id.uuidString, action: "resume").perform()
         let result = try await withTaskCancellationHandler(operation: { try await worker.value }, onCancel: { gate.cancel(); worker.cancel() })
         XCTAssertEqual(result.0, inferences)
@@ -213,7 +213,7 @@ final class LocalAITextureTests: XCTestCase {
             "userImagesIncluded": false]
         let attachment = XCTAttachment(data: try JSONSerialization.data(withJSONObject: evidence, options: [.prettyPrinted, .sortedKeys]), uniformTypeIdentifier: UTType.json.identifier)
         attachment.name = "physical-continued-processing.json"; attachment.lifetime = .keepAlways; add(attachment)
-        coordinator.finish(id: id, success: true, status: "\(inferences) bloques Core ML completados")
+        coordinator.finish(id: id, success: true, status: "\(inferences) Core ML blocks completed")
         #endif
     }
 
@@ -225,11 +225,11 @@ final class LocalAITextureTests: XCTestCase {
         try await Task.sleep(for: .seconds(2))
         let id = UUID(), gate = ProcessingControl()
         let coordinator = ProcessingActivityCoordinator.shared
-        let lease = await coordinator.begin(id: id, title: "Forma · Prueba de pausa", requiresGPU: true,
+        let lease = await coordinator.begin(id: id, title: "Forma · Pause test", requiresGPU: true,
             onAction: { action in
                 if action == "pause" { gate.requestPause() } else { gate.resume() }
             }, onExpiration: { gate.cancel() })
-        defer { gate.cancel(); coordinator.finish(id: id, success: true, status: "Control de prueba finalizado") }
+        defer { gate.cancel(); coordinator.finish(id: id, success: true, status: "Test Control Completed") }
         XCTAssertFalse(lease.canContinueInBackground, "A CPU grant must never authorize background Metal")
         print("Forma Live Activity availability: \(lease.liveActivityAvailable), \(lease.liveActivityStatus)")
         let evidence: [String: Any] = ["customActivityRequested": lease.liveActivityAvailable,
@@ -237,7 +237,7 @@ final class LocalAITextureTests: XCTestCase {
             "applicationStateAtRequest": UIApplication.shared.applicationState.rawValue, "hardwareIdentifier": hardwareIdentifier()]
         let attachment = XCTAttachment(data: try JSONSerialization.data(withJSONObject: evidence, options: [.prettyPrinted, .sortedKeys]), uniformTypeIdentifier: UTType.json.identifier)
         attachment.name = "physical-live-activity-availability.json"; attachment.lifetime = .keepAlways; add(attachment)
-        coordinator.update(id: id, progress: 0, status: "Prueba de controles · sin generar un escaneo", phase: "running", energyLabel: "Actividad objetivo 50 %")
+        coordinator.update(id: id, progress: 0, status: "Control test · without generating a scan", phase: "running", energyLabel: "Target activity 50 %")
         try await Task.sleep(for: .seconds(25))
         XCTAssertTrue(lease.liveActivityAvailable, lease.liveActivityStatus)
         #endif

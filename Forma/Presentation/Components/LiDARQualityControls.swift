@@ -9,21 +9,21 @@ struct LiDARQualityControls: View {
     @FocusState private var toleranceFocused: Bool
 
     var body: some View {
-        DisclosureGroup("Geometría y detalle") {
+        DisclosureGroup("Geometry and detail") {
             VStack(alignment: .leading, spacing: 10) {
                 if includeCaptureSettings {
-                    Toggle("Reconocer paredes y suelos al capturar", isOn: $settings.nativePlaneAssistance)
+                    Toggle("Recognize walls and floors when capturing", isOn: $settings.nativePlaneAssistance)
                         .disabled(captureSettingsLocked)
                         .frame(minHeight: minimumControlHeight)
-                    Text("ARKit puede aplanar las superficies que reconoce. Desactívalo para conservar relieves reales.")
+                    Text("ARKit can flatten the surfaces it recognizes. Disable it to preserve real reliefs.")
                         .font(.footnote).foregroundStyle(.secondary)
-                    Toggle("Fotografías más solapadas", isOn: $settings.densePhotographs)
+                    Toggle("More overlapping photographs", isOn: $settings.densePhotographs)
                         .disabled(captureSettingsLocked)
                         .frame(minHeight: minimumControlHeight)
-                    Text("Guarda vistas con la mitad de desplazamiento entre fotos. Aumenta almacenamiento y procesamiento; conserva el objetivo de 5 fps.")
+                    Text("Save views with half scroll between photos. Increases storage and processing; retains the target of 5 fps.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                Toggle("Reducir ruido en superficies planas", isOn: $settings.correctPlanarNoise)
+                Toggle("Reduce noise on flat surfaces", isOn: $settings.correctPlanarNoise)
                     .frame(minHeight: minimumControlHeight)
                     .accessibilityIdentifier("planarNoiseCorrection")
                 if settings.correctPlanarNoise {
@@ -31,27 +31,27 @@ struct LiDARQualityControls: View {
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                         : AnyLayout(HStackLayout(spacing: 12))
                     layout {
-                        Text("Desplazamiento máximo (mm)")
+                        Text("Maximum displacement (mm)")
                         TextField("3", value: Binding(get: { Double(settings.planarToleranceMeters) * 1000 },
                             set: { settings.planarToleranceMeters = Float($0 / 1000) }), format: .number)
                             .frame(width: toleranceWidth).frame(minHeight: minimumControlHeight).textFieldStyle(.roundedBorder)
                             .focused($toleranceFocused)
-                            .accessibilityLabel("Desplazamiento máximo en milímetros")
-                            .accessibilityHint("Introduce un valor positivo. Solo modifica la copia procesada.")
+                            .accessibilityLabel("Maximum displacement in millimetres")
+                            .accessibilityHint("Enter a positive value. It only modifies the processed copy.")
                             #if os(iOS)
                             .keyboardType(.decimalPad)
                             #endif
                             .accessibilityIdentifier("planarToleranceMillimeters")
                     }
                     if !settings.planarToleranceMeters.isFinite || settings.planarToleranceMeters <= 0 {
-                        Text("Introduce una tolerancia mayor que cero.")
+                        Text("Introduces a tolerance greater than zero.")
                             .font(.footnote).foregroundStyle(.red)
                             .accessibilityIdentifier("planarToleranceValidation")
                     }
-                    Text("Solo regiones amplias compatibles con un plano; conserva bordes, índices y escala. Un relieve menor que la tolerancia puede confundirse con ruido. La copia original se conserva.")
+                    Text("Only large regions compatible with a plane; retains edges, indexes and scale. A relief less than tolerance can be confused with noise. The original copy is preserved.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                Text("ARKit no ofrece un control de resolución o densidad de triángulos del LiDAR. Más fotos pueden mejorar la textura, no la precisión física del sensor.")
+                Text("ARKit does not offer a resolution or triangle density control of the LiDAR. More photos can improve the texture, not the physical accuracy of the sensor.")
                     .font(.footnote).foregroundStyle(.secondary)
             }.padding(.top, 8)
         }.font(.subheadline)
@@ -60,7 +60,7 @@ struct LiDARQualityControls: View {
             if toleranceFocused {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("Listo") { toleranceFocused = false }
+                    Button("Done") { toleranceFocused = false }
                 }
             }
         }

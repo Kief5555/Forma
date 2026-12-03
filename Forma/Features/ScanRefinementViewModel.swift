@@ -22,7 +22,7 @@ final class ScanRefinementViewModel: ObservableObject {
         let selected = quality, directory = store.directory(for: scan)
         let run = UUID(), gate = ProcessingControl()
         generation = run; control = gate; isRunning = true; isPublishing = false
-        progress = 0; status = "Preparando una versión nueva"; saved = nil; error = nil
+        progress = 0; status = "Preparing a new version"; saved = nil; error = nil
         task = Task {
             defer { isRunning = false; isPublishing = false; task = nil; control = nil }
             do {
@@ -37,10 +37,10 @@ final class ScanRefinementViewModel: ObservableObject {
                     SavedScanRefinement.discardUnpublished(result)
                     return
                 }
-                isPublishing = true; status = "Guardando la versión nueva"
-                if let output = await store.save(result) { saved = output; progress = 1; status = "Copia guardada" }
-                else { error = store.error ?? "No se pudo guardar la versión nueva; las fuentes se conservan." }
-            } catch is CancellationError { status = "Cancelado; captura original conservada" }
+                isPublishing = true; status = "Saving the new version"
+                if let output = await store.save(result) { saved = output; progress = 1; status = "Copy Saved" }
+                else { error = store.error ?? "Could not save new version; source files are preserved." }
+            } catch is CancellationError { status = "Cancelled; original capture preserved" }
             catch { self.error = error.localizedDescription }
         }
     }

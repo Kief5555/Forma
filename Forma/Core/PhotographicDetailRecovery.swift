@@ -46,8 +46,8 @@ enum PhotographicDetailRecovery {
         case invalidInput(String), unavailable(String)
         var errorDescription: String? {
             switch self {
-            case .invalidInput(let reason): "No se pudo recuperar detalle fotográfico: " + reason
-            case .unavailable(let reason): "Core Image no pudo recuperar detalle fotográfico: " + reason
+            case .invalidInput(let reason): "Photographic detail could not be retrieved: " + reason
+            case .unavailable(let reason): "Core Image could not recover photographic detail: " + reason
             }
         }
     }
@@ -62,14 +62,14 @@ enum PhotographicDetailRecovery {
         guard raw.width == photograph.width, raw.height == photograph.height,
               raw.width > 0, raw.height > 0, raw.bitsPerComponent == 8, photograph.bitsPerComponent == 8,
               configuration.bandSigma.isFinite, configuration.bandSigma > 0.6 else {
-            throw RecoveryError.invalidInput("las imágenes RGB8 deben tener la misma resolución nativa y una banda válida")
+            throw RecoveryError.invalidInput("RGB8 images must have the same native resolution and a valid band")
         }
         if let supportMask, supportMask.width != raw.width || supportMask.height != raw.height {
-            throw RecoveryError.invalidInput("la máscara debe conservar las dimensiones de la textura")
+            throw RecoveryError.invalidInput("the mask must retain the dimensions of the texture")
         }
         let (rowBytes, overflow1) = raw.width.multipliedReportingOverflow(by: 4)
         let (byteCount, overflow2) = rowBytes.multipliedReportingOverflow(by: raw.height)
-        guard !overflow1, !overflow2 else { throw RecoveryError.invalidInput("el tamaño no es representable por este proceso") }
+        guard !overflow1, !overflow2 else { throw RecoveryError.invalidInput("size is not representative for this process") }
         try ProcessingControl.checkpoint()
         let width = raw.width, height = raw.height
         let extent = CGRect(x: 0, y: 0, width: width, height: height)
@@ -88,7 +88,7 @@ enum PhotographicDetailRecovery {
         let shaders = try Shaders()
         func apply(_ kernel: CIColorKernel, _ inputs: [Any]) throws -> CIImage {
             guard let result = kernel.apply(extent: extent, arguments: inputs) else {
-                throw RecoveryError.unavailable("no se pudo preparar una etapa del filtro")
+                throw RecoveryError.unavailable("a filter stage could not be prepared")
             }
             return result
         }
@@ -153,14 +153,14 @@ enum PhotographicDetailRecovery {
             }
             output.replaceSubrange(first * rowBytes..<(first+rows) * rowBytes, with: rendered)
             try ProcessingControl.checkpoint()
-            progress?("detalle", 0.05 + 0.75 * Double(first+rows)/Double(height))
+            progress?("Detail Recovery", 0.05 + 0.75 * Double(first+rows)/Double(height))
         }
         guard let provider = CGDataProvider(data: output as CFData),
               let image = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
                 bytesPerRow: rowBytes, space: colorSpace,
                 bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
                 provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent) else {
-            throw RecoveryError.unavailable("no se pudo publicar la imagen nativa")
+            throw RecoveryError.unavailable("could not publish native image")
         }
         try ProcessingControl.checkpoint()
         let afterLog = try apply(shaders.rawLog, [CIImage(cgImage: image, options: [.colorSpace: NSNull()])])
@@ -175,10 +175,10 @@ enum PhotographicDetailRecovery {
             values.withUnsafeMutableBytes { context.render(driftAndSupport, toBitmap: $0.baseAddress!, rowBytes: width * 16, bounds: bounds, format: .RGBAf, colorSpace: nil) }
             for pixel in 0..<count where values[pixel*4+1] > 0.5 {
                 let value = Double(values[pixel*4])
-                guard value.isFinite else { throw RecoveryError.unavailable("la medición produjo valores no finitos") }
+                guard value.isFinite else { throw RecoveryError.unavailable("the measurement produced non-finite values") }
                 sumSquared += value * value; driftCount += 1
             }
-            progress?("verificación", 0.8 + 0.2 * Double(first+rows)/Double(height))
+            progress?("Verification", 0.8 + 0.2 * Double(first+rows)/Double(height))
         }
         statistics.meanConfidence = statistics.validPhotoPixels > 0 ? confidenceSum / Double(statistics.validPhotoPixels) : 0
         statistics.lowFrequencySigma12RMSLogLuma = driftCount > 0 ? sqrt(sumSquared / Double(driftCount)) : 0
@@ -202,10 +202,10 @@ enum PhotographicDetailRecovery {
         }
         guard let context = CGContext(data: nil, width: input.width, height: input.height,
             bitsPerComponent: 8, bytesPerRow: input.width * 4, space: colorSpace,
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw RecoveryError.unavailable("no se pudo convertir el perfil de color") }
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw RecoveryError.unavailable("could not convert color profile") }
         context.interpolationQuality = .none
         context.draw(input, in: CGRect(x: 0, y: 0, width: input.width, height: input.height))
-        guard let result = context.makeImage() else { throw RecoveryError.unavailable("no se pudo conservar la imagen sRGB") }
+        guard let result = context.makeImage() else { throw RecoveryError.unavailable("couldn’t preserve the sRGB image") }
         return (result, true)
     }
 
@@ -213,7 +213,7 @@ enum PhotographicDetailRecovery {
         var valid, rawLog, preparedPhotoLog, subtract, multiply, moments, confidence, gatedConfidence, candidate, diagnostic, driftSupport: CIColorKernel
         init() throws {
             func compile(_ code: String) throws -> CIColorKernel {
-                guard let kernel = CIColorKernel(source: code) else { throw RecoveryError.unavailable("el sistema no pudo compilar el filtro fotográfico") }
+                guard let kernel = CIColorKernel(source: code) else { throw RecoveryError.unavailable("the system could not compile the photo filter") }
                 return kernel
             }
             let common = """

@@ -46,11 +46,11 @@ struct ObjectScanView: View {
             scanner.receivedMemoryWarning()
         }
         .onDisappear { scanner.stop() }
-        .alert("Capturar la otra cara", isPresented: $showsFlipInstructions) {
-            Button("Ya está volteado") { scanner.beginFlippedPass() }
-            Button("Cancelar", role: .cancel) { scanner.cancelFlip() }
+        .alert("Capture the other side", isPresented: $showsFlipInstructions) {
+            Button("Object Flipped") { scanner.beginFlippedPass() }
+            Button("Cancel", role: .cancel) { scanner.cancelFlip() }
         } message: {
-            Text("La captura está en pausa. Voltea el objeto con cuidado y vuelve a apuntarlo. Hazlo solo si es rígido y puede mantenerse estable.")
+            Text("The capture is paused. Turn the object carefully and re-point it. Do it only if it is rigid and can stay stable.")
         }
     }
 
@@ -60,8 +60,8 @@ struct ObjectScanView: View {
                 .foregroundStyle(accent)
                 .font(.title2)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Objetos").font(.headline)
-                Text("Fotogrametría en tu iPhone")
+                Text("Objects").font(.headline)
+                Text("Photogrammetry on your iPhone")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.7))
             }
@@ -73,9 +73,8 @@ struct ObjectScanView: View {
                 Image(systemName: "xmark")
                     .font(.headline)
                     .frame(width: 44, height: 44)
-                    .background(.white.opacity(0.1), in: Circle())
-            }
-            .accessibilityLabel("Cerrar captura de objetos")
+            }.buttonStyle(.glass).buttonBorderShape(.circle).tint(.white)
+            .accessibilityLabel("Close Object Capture")
             .accessibilityIdentifier("closeCapture")
         }
         .padding(.horizontal, 20)
@@ -113,7 +112,7 @@ struct ObjectScanView: View {
                     .font(.title2.weight(.semibold))
                 Spacer(minLength: 8)
                 if scanner.phase == .capture {
-                    Text("\(scanner.captureSession?.numberOfShotsTaken ?? 0) fotos")
+                    Text("\(scanner.captureSession?.numberOfShotsTaken ?? 0) photos")
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(accent)
                 }
@@ -137,11 +136,11 @@ struct ObjectScanView: View {
             }
 
             if scanner.phase == .capture || scanner.phase == .processingPaused {
-                DisclosureGroup("Ajustes de reconstrucción local") {
-                    Toggle("Sensibilidad alta", isOn: $scanner.qualityOptions.highSensitivity)
-                    Toggle("Aislar objeto mediante máscara", isOn: $scanner.qualityOptions.objectMasking)
-                    Toggle("Fotos en secuencia de captura", isOn: $scanner.qualityOptions.sequentialOrdering)
-                    Text("iPhone solo ofrece el detalle Reduced del motor Apple. Full, Raw y presupuestos personalizados están disponibles en Mac. Sensibilidad alta busca más correspondencias y puede necesitar más recursos; no garantiza mayor precisión. La máscara excluye el fondo.")
+                DisclosureGroup("Local reconstruction adjustments") {
+                    Toggle("High sensitivity", isOn: $scanner.qualityOptions.highSensitivity)
+                    Toggle("Isolating object by mask", isOn: $scanner.qualityOptions.objectMasking)
+                    Toggle("Pictures in Capture Sequence", isOn: $scanner.qualityOptions.sequentialOrdering)
+                    Text("iPhone only offers Apple engine reduced detail. Full, Raw and custom budgets are available on Mac. High sensitivity searches for more correspondences and may need more resources; it does not guarantee greater accuracy. The mask excludes the background.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .disabled(scanner.isCancelling)
@@ -168,31 +167,31 @@ struct ObjectScanView: View {
                 onComplete(result)
                 dismiss()
             } label: {
-                Label("Guardar modelo", systemImage: "square.and.arrow.down")
+                Label("Save Model", systemImage: "square.and.arrow.down")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .tint(accent)
             .controlSize(.large)
         case .processing:
-            Button("Pausar reconstrucción") { scanner.pauseProcessing(reason: "El proceso está en pausa. Las fotografías se conservan para continuar.") }
+            Button("Pause reconstruction") { scanner.pauseProcessing(reason: "The process is paused. The photographs are preserved to continue.") }
                 .buttonStyle(.bordered)
                 .frame(maxWidth: .infinity)
         case .processingPaused:
-            Button(scanner.isCancelling ? "Terminando de pausar…" : "Continuar reconstrucción") { scanner.resumeProcessing() }
+            Button(scanner.isCancelling ? "Finishing pause…" : "Continue reconstruction") { scanner.resumeProcessing() }
                 .buttonStyle(.borderedProminent)
                 .tint(accent)
                 .disabled(scanner.isCancelling)
                 .frame(maxWidth: .infinity)
         case .failure:
             if scanner.permissionDenied {
-                Button("Abrir ajustes de cámara") {
+                Button("Open Camera Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(accent)
             }
-            Button("Volver a intentar") { Task { await scanner.restart() } }
+            Button("Try again") { Task { await scanner.restart() } }
                 .buttonStyle(.bordered)
         case .unsupported, .preparing:
             EmptyView()
@@ -204,40 +203,40 @@ struct ObjectScanView: View {
         if let session = scanner.captureSession {
             switch session.state {
             case .ready:
-                primaryButton("Detectar objeto", symbol: "viewfinder") { scanner.detectObject() }
+                primaryButton("Detect object", symbol: "viewfinder") { scanner.detectObject() }
             case .detecting:
-                primaryButton("Comenzar captura", symbol: "record.circle") { scanner.startCapturing() }
-                Button("Volver a encuadrar") { scanner.resetDetection() }
+                primaryButton("Start Capture", symbol: "record.circle") { scanner.startCapturing() }
+                Button("Reframe") { scanner.resetDetection() }
                     .font(.subheadline)
                     .frame(maxWidth: .infinity)
             case .capturing:
-                primaryButton("Crear modelo", symbol: "cube") { scanner.finishCapturing() }
+                primaryButton("Create Model", symbol: "cube") { scanner.finishCapturing() }
                     .disabled(session.numberOfShotsTaken == 0)
                 HStack(spacing: 8) {
                     Button {
                         scanner.toggleCapturePause()
                     } label: {
-                        Label(session.isPaused ? "Continuar" : "Pausar", systemImage: session.isPaused ? "play" : "pause")
+                        Label(session.isPaused ? "Continue" : "Pause", systemImage: session.isPaused ? "play" : "pause")
                     }
                     Spacer(minLength: 0)
                     Button {
                         session.requestImageCapture()
                     } label: {
-                        Label("Foto", systemImage: "camera")
+                        Label("Photo", systemImage: "camera")
                     }
                     .disabled(!session.canRequestImageCapture || session.isPaused)
                     Spacer(minLength: 0)
                     Button {
                         if scanner.prepareFlip() { showsFlipInstructions = true }
                     } label: {
-                        Label("Otra cara", systemImage: "arrow.triangle.2.circlepath")
+                        Label("Other Side", systemImage: "arrow.triangle.2.circlepath")
                     }
                     .disabled(!session.userCompletedScanPass || session.feedback.contains(.objectNotFlippable))
                 }
                 .font(.caption.weight(.semibold))
                 .buttonStyle(.bordered)
                 if session.userCompletedScanPass {
-                    Button("Añadir otra vuelta a distinta altura") { scanner.beginAnotherPass() }
+                    Button("Add another round at different height") { scanner.beginAnotherPass() }
                         .font(.caption)
                         .frame(maxWidth: .infinity)
                 }
@@ -274,7 +273,7 @@ private final class ObjectScanner {
     var phase: Phase = .preparing
     var captureSession: ObjectCaptureSession?
     var progress = 0.0
-    var processingStage = "Preparando imágenes"
+    var processingStage = "Preparing Images"
     var notice: String?
     var permissionDenied = false
     private(set) var memoryWarningCount = 0
@@ -307,47 +306,47 @@ private final class ObjectScanner {
 
     var title: String {
         switch phase {
-        case .preparing: return "Preparando cámara"
+        case .preparing: return "Preparing Camera"
         case .capture:
-            guard let session = captureSession else { return "Captura de objeto" }
-            if session.isPaused { return "Captura en pausa" }
+            guard let session = captureSession else { return "Object Capture" }
+            if session.isPaused { return "Capture Paused" }
             switch session.state {
-            case .initializing: return "Iniciando cámara"
-            case .ready: return "Encuadra tu objeto"
-            case .detecting: return "Ajusta el recuadro"
-            case .capturing: return session.userCompletedScanPass ? "Vuelta completada" : "Rodea el objeto"
-            case .finishing: return "Guardando fotografías"
-            default: return "Captura de objeto"
+            case .initializing: return "Initiating camera"
+            case .ready: return "Frame your object"
+            case .detecting: return "Adjust the box"
+            case .capturing: return session.userCompletedScanPass ? "Pass Complete" : "Move Around the Object"
+            case .finishing: return "Saving photographs"
+            default: return "Object Capture"
             }
-        case .processing: return "Construyendo tu modelo"
-        case .processingPaused: return "Reconstrucción en pausa"
-        case .ready: return "Tu objeto, en 3D"
-        case .unsupported: return "Dispositivo no compatible"
-        case .failure: return "No se pudo completar"
+        case .processing: return "Building your model"
+        case .processingPaused: return "Rebuilding in pause"
+        case .ready: return "Your object, in 3D"
+        case .unsupported: return "Device Unsupported"
+        case .failure: return "Couldn’t Complete the Operation"
         }
     }
 
     var instructions: String {
         switch phase {
-        case .preparing: return "Se comprobará el acceso a la cámara y la compatibilidad con captura y reconstrucción local."
+        case .preparing: return "Access to the camera and compatibility with local capture and reconstruction will be checked."
         case .capture:
-            guard let session = captureSession else { return "Preparando la captura." }
-            if session.isPaused { return "Mantén el objeto estable. Continúa cuando el teléfono esté listo y vuelvas a encuadrarlo." }
+            guard let session = captureSession else { return "Preparing for capture." }
+            if session.isPaused { return "Keep the object stable. Continue when the phone is ready and reframe it." }
             switch session.state {
-            case .ready: return "Elige un objeto inmóvil, con buena luz y detalles visibles. Colócalo en el centro de la cámara."
-            case .detecting: return "Ajusta la caja para que abarque el objeto completo. Deja libre espacio para caminar alrededor."
-            case .capturing: return "Muévete despacio y mantén el objeto completo a la vista. Completa varias alturas para captar sus detalles."
-            case .finishing: return "Espera mientras se terminan de escribir las imágenes."
-            default: return "Mueve el iPhone suavemente para iniciar el seguimiento."
+            case .ready: return "Choose a motionless object, with good light and visible details. Place it in the center of the camera."
+            case .detecting: return "Adjust the box to cover the entire object. Leave free space to walk around."
+            case .capturing: return "Move slowly and keep the whole object in sight. Complete several heights to capture its details."
+            case .finishing: return "Wait while you finish writing the images."
+            default: return "Move your iPhone gently to start tracking."
             }
-        case .processing: return "\(capturedShots) fotografías se procesan en este iPhone. Mantén la app abierta; no se envía nada a la nube."
-        case .processingPaused: return "Las fotografías originales siguen en el dispositivo. Puedes continuar la reconstrucción mientras esta pantalla esté abierta."
-        case .ready: return "USDZ con textura generado localmente. Guarda el modelo y sus fotografías originales en tu biblioteca."
+        case .processing: return "\(capturedShots) photographs are processed on this iPhone. Keep the app open; nothing is sent to the cloud."
+        case .processingPaused: return "The original photos are still on the device. You can continue rebuilding while this screen is open."
+        case .ready: return "USDZ with locally generated texture. Save the model and its original photographs in your library."
         case .unsupported:
             #if targetEnvironment(simulator)
-            return "El simulador no tiene cámara ni LiDAR. Abre Objetos en un iPhone o iPad compatible para capturar y reconstruir."
+            return "The simulator has no camera or LiDAR. Open objects on a compatible iPhone or iPad to capture and rebuild."
             #else
-            return "Este dispositivo no admite el flujo de Object Capture y reconstrucción local de Apple. Se requiere hardware compatible con LiDAR."
+            return "This device does not support Apple's Object Capture flow and local reconstruction. LiDAR-compatible hardware is required."
             #endif
         case .failure: return failureMessage
         }
@@ -356,15 +355,15 @@ private final class ObjectScanner {
     var captureFeedback: String? {
         guard phase == .capture, let session = captureSession else { return nil }
         let feedback = session.feedback
-        if feedback.contains(.environmentTooDark) { return "Necesitas más iluminación para continuar." }
-        if feedback.contains(.environmentLowLight) { return "Añade luz difusa para conseguir fotos más nítidas." }
-        if feedback.contains(.movingTooFast) { return "Más despacio: el movimiento está reduciendo la calidad." }
-        if feedback.contains(.objectTooClose) { return "Aléjate un poco del objeto." }
-        if feedback.contains(.objectTooFar) { return "Acércate sin recortar el objeto." }
-        if feedback.contains(.outOfFieldOfView) { return "Vuelve a incluir el objeto completo en el encuadre." }
-        if case .limited = session.cameraTracking { return "Seguimiento limitado. Muévete despacio hacia una zona con más detalles." }
+        if feedback.contains(.environmentTooDark) { return "You need more lighting to continue." }
+        if feedback.contains(.environmentLowLight) { return "Add diffuse light to get sharper photos." }
+        if feedback.contains(.movingTooFast) { return "Slower: movement is reducing quality." }
+        if feedback.contains(.objectTooClose) { return "Get away from the object." }
+        if feedback.contains(.objectTooFar) { return "Come closer without trimming the object." }
+        if feedback.contains(.outOfFieldOfView) { return "Re-include the entire object in the frame." }
+        if case .limited = session.cameraTracking { return "Limited tracking. Slowly move to an area with more details." }
         if session.numberOfShotsTaken > session.maximumNumberOfInputImages {
-            return "iOS usará hasta \(session.maximumNumberOfInputImages) fotos para este modelo. Se conservarán también las originales adicionales."
+            return "iOS will use up to \(session.maximumNumberOfInputImages) photos for this model. Additional originals will also be retained."
         }
         return nil
     }
@@ -386,14 +385,14 @@ private final class ObjectScanner {
         guard !stopped else { return }
         guard permission else {
             permissionDenied = true
-            fail("Activa el permiso de cámara en Ajustes para capturar objetos.")
+            fail("Enables camera permission in Settings to capture objects.")
             return
         }
 
         do {
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent("FormaObject-\(UUID().uuidString)", isDirectory: true)
             workspace = directory
-            let images = directory.appendingPathComponent("Originales", isDirectory: true)
+            let images = directory.appendingPathComponent("Originals", isDirectory: true)
             let checkpoints = directory.appendingPathComponent("Checkpoints", isDirectory: true)
             try FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)
             try FileManager.default.createDirectory(at: checkpoints, withIntermediateDirectories: true)
@@ -417,7 +416,7 @@ private final class ObjectScanner {
                         self.beginProcessing()
                         return
                     case .failed(let error):
-                        self.fail("La captura no pudo terminar: \(error.localizedDescription)")
+                        self.fail("Catch could not finish: \(error.localizedDescription)")
                         return
                     default: break
                     }
@@ -425,18 +424,18 @@ private final class ObjectScanner {
             }
             session.start(imagesDirectory: images, configuration: configuration)
             if case .failed(let error) = session.state {
-                fail("La captura no pudo iniciarse: \(error.localizedDescription)")
+                fail("Catch could not be started: \(error.localizedDescription)")
                 return
             }
             thermalStateChanged()
             if !isActive { session.pause(); backgroundPausedCapture = true }
         } catch {
-            fail("No se pudo preparar el almacenamiento: \(error.localizedDescription)")
+            fail("Storage could not be prepared: \(error.localizedDescription)")
         }
     }
 
     func detectObject() {
-        if captureSession?.startDetecting() != true { notice = "No se detectó el objeto. Mejora el encuadre y vuelve a intentar." }
+        if captureSession?.startDetecting() != true { notice = "The object was not detected. It improves the frame and tries again." }
         else { notice = nil }
     }
 
@@ -495,7 +494,7 @@ private final class ObjectScanner {
         if !isActive {
             phase = .processingPaused
             resumeProcessingWhenActive = true
-            notice = "Vuelve a la app para iniciar la reconstrucción con Metal."
+            notice = "Go back to the app to start rebuilding with Metal."
             return
         }
 
@@ -505,7 +504,7 @@ private final class ObjectScanner {
         automaticDownsampling = false
         modelGeometryCounts = nil
         effectiveQualityOptions = qualityOptions
-        processingStage = "Preparando imágenes"
+        processingStage = "Preparing Images"
         notice = nil
         reconstructedURL = nil
         let outputURL = workspace.appendingPathComponent("Objeto.usdz")
@@ -536,16 +535,16 @@ private final class ObjectScanner {
                     guard let self, !Task.isCancelled, !self.stopped else { return }
                     if self.phase == .processingPaused { self.finishedCancelling(); return }
                     guard self.phase == .processing else { return }
-                    self.fail("La reconstrucción terminó sin entregar un modelo. Conserva buena luz y rodea el objeto con más solapamiento.")
+                    self.fail("The reconstruction ended without delivering a model. It retains good light and surrounds the object with more overlap.")
                 } catch {
                     guard let self, !Task.isCancelled, !self.stopped else { return }
                     if self.phase == .processingPaused { self.finishedCancelling(); return }
                     guard self.phase == .processing else { return }
-                    self.fail("No se pudo reconstruir el objeto: \(error.localizedDescription)")
+                    self.fail("Could not rebuild object: \(error.localizedDescription)")
                 }
             }
         } catch {
-            fail("No se pudo iniciar la reconstrucción local: \(error.localizedDescription)")
+            fail("Local reconstruction could not be started: \(error.localizedDescription)")
         }
     }
 
@@ -557,27 +556,27 @@ private final class ObjectScanner {
         case .requestProgressInfo(_, let info):
             if let stage = info.processingStage { processingStage = stageTitle(stage) }
         case .inputComplete:
-            processingStage = "Alineando fotografías"
+            processingStage = "Aligning photographs"
         case .requestComplete(_, let result):
             if case .modelFile(let url) = result {
                 do {
                     let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
                     guard let size = attributes[.size] as? NSNumber, size.int64Value > 0 else {
-                        fail("El sistema produjo un archivo vacío. Vuelve a capturar el objeto con buena iluminación.")
+                        fail("The system produced an empty file. Recapture the object with good lighting.")
                         return true
                     }
                     reconstructedURL = url
                 } catch {
-                    fail("No se pudo leer el modelo creado: \(error.localizedDescription)")
+                    fail("Could not read created model: \(error.localizedDescription)")
                     return true
                 }
             }
         case .processingComplete:
             guard let reconstructedURL else {
-                fail("La reconstrucción no produjo un archivo USDZ utilizable.")
+                fail("The reconstruction did not produce a usable USDZ file.")
                 return true
             }
-            processingStage = "Leyendo geometría exportada"
+            processingStage = "Reading exported geometry"
             let counts = await Task.detached(priority: .utility) {
                 PhotogrammetryQualityOptions.geometryCounts(at: reconstructedURL)
             }.value
@@ -590,27 +589,27 @@ private final class ObjectScanner {
             isCancelling = false
             reconstruction = nil
             processingMonitor = nil
-            processingStage = "Completado"
+            processingStage = "Completed"
             return true
         case .requestError(_, let error):
             if phase == .processingPaused { finishedCancelling(); return true }
-            fail("La reconstrucción falló: \(error.localizedDescription)")
+            fail("Reconstruction failed: \(error.localizedDescription)")
             return true
         case .processingCancelled:
             if phase == .processing {
                 phase = .processingPaused
-                notice = "El sistema canceló el proceso. Puedes volver a iniciarlo con las fotografías guardadas."
+                notice = "The system cancelled the process. You can start it again with the saved photos."
             }
             finishedCancelling()
             return true
         case .automaticDownsampling:
             automaticDownsampling = true
-            notice = "iOS redujo imágenes para ajustarse a los recursos disponibles. Se conservan las fotografías originales."
+            notice = "iOS reduced images to fit available resources. Original photographs are preserved."
         case .invalidSample, .skippedSample:
             skippedShots += 1
-            notice = "iOS omitió \(skippedShots) fotografías durante el proceso. Las originales se conservan."
+            notice = "iOS omitted \(skippedShots) photographs during the process. The originals are preserved."
         case .stitchingIncomplete:
-            notice = "Algunas vistas no se pudieron unir completamente. Revisa el modelo antes de usarlo."
+            notice = "Some views could not be completely joined. Check the model before using it."
         @unknown default: break
         }
         return false
@@ -618,13 +617,13 @@ private final class ObjectScanner {
 
     private func stageTitle(_ stage: PhotogrammetrySession.Output.ProcessingStage) -> String {
         switch stage {
-        case .preProcessing: return "Preparando imágenes"
-        case .imageAlignment: return "Alineando fotografías"
-        case .pointCloudGeneration: return "Calculando puntos 3D"
-        case .meshGeneration: return "Construyendo geometría"
-        case .textureMapping: return "Aplicando texturas"
-        case .optimization: return "Optimizando modelo"
-        @unknown default: return "Procesando modelo"
+        case .preProcessing: return "Preparing Images"
+        case .imageAlignment: return "Aligning photographs"
+        case .pointCloudGeneration: return "Calculating 3D Points"
+        case .meshGeneration: return "Building Geometry"
+        case .textureMapping: return "Applying Textures"
+        case .optimization: return "Optimizing model"
+        @unknown default: return "Processing Model"
         }
     }
 
@@ -659,10 +658,10 @@ private final class ObjectScanner {
         if phase == .capture {
             captureSession?.pause()
             backgroundPausedCapture = !manuallyPausedCapture && !pendingFlip
-            notice = "iOS necesita la cámara en primer plano. La captura continuará al volver a Forma."
+            notice = "iOS needs the camera in the foreground. Capture will continue when you return to Forma."
         }
         if phase == .processing {
-            pauseProcessing(reason: "Metal no está autorizado en segundo plano; la reconstrucción continuará al volver a Forma.", bySystem: true)
+            pauseProcessing(reason: "Metal is not allowed in the background; reconstruction will continue upon return to Forma.", bySystem: true)
         }
     }
 
@@ -697,7 +696,7 @@ private final class ObjectScanner {
             auxiliaryURLs: imagesDirectory.map { [$0] } ?? [],
             mode: .object,
             duration: Date().timeIntervalSince(startedAt),
-            note: "Fotogrametría local · \(capturedShots) fotos · detalle Reduced (único nivel nativo en iPhone), \(effectiveQualityOptions.summary) · USDZ con textura. El detalle no certifica precisión. \(notice ?? "")",
+            note: "Local Photogrammetry · \(capturedShots) photos · detail Reduced (only native level on iPhone), \(effectiveQualityOptions.summary) · USDZ with texture. Detail does not certify precision. \(notice ?? "")",
             cleanupDirectory: workspace,
             statistics: effectiveQualityOptions.statistics.merging([
                 "photogrammetryDetailLevel": Double(PhotogrammetrySession.Request.Detail.reduced.rawValue),

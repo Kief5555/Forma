@@ -46,10 +46,10 @@ enum HybridTransfer {
         /// Optional values use the receiver's defaults; bounds reflect the native ABI, not quotas.
         func validate() throws {
             if let iterations, iterations <= 0 || iterations > Int(Int32.max) {
-                throw TransferError.failed("Las iteraciones deben ser positivas y representables por el motor Gaussian.")
+                throw TransferError.failed("Iterations must be positive and representable by the Gaussian engine.")
             }
             if let downscale, !downscale.isFinite || downscale < 1 {
-                throw TransferError.failed("El factor de resolución debe ser finito e igual o superior a 1.")
+                throw TransferError.failed("The resolution factor must be finite and equal to or greater than 1.")
             }
         }
     }
@@ -69,7 +69,7 @@ enum HybridTransfer {
             guard id == jobID, !state.isEmpty, progress.isFinite, progress >= 0, progress <= 1,
                   iteration.map({ $0 >= 0 }) ?? true, targetIterations.map({ $0 > 0 }) ?? true,
                   splats.map({ $0 >= 0 }) ?? true else {
-                throw TransferError.failed("La respuesta de estado del Mac no es válida.")
+                throw TransferError.failed("The Mac status response is invalid.")
             }
         }
     }
@@ -88,7 +88,7 @@ enum HybridTransfer {
         var error: String? = nil
         func validate(command: RemoteJobCommand) throws {
             guard commandID == command.id, jobID == command.jobID, !state.isEmpty else {
-                throw TransferError.failed("El Mac respondió a otro comando.")
+                throw TransferError.failed("The Mac responded to another command.")
             }
             try status.validate(jobID: command.jobID)
         }
@@ -111,16 +111,16 @@ enum HybridTransfer {
             guard !name.isEmpty, ScanMode(rawValue: mode) != nil, duration.isFinite, duration >= 0,
                   statistics?.values.allSatisfy({ $0.isFinite }) ?? true,
                   modelRelativePath != nil || meshRelativePath != nil else {
-                throw TransferError.failed("El descriptor del resultado no es válido.")
+                throw TransferError.failed("The result descriptor is invalid.")
             }
             for path in [modelRelativePath, packageRelativePath, meshRelativePath, gaussianModelRelativePath].compactMap({ $0 }) {
-                guard resultPath(path) else { throw TransferError.failed("Ruta del resultado no válida.") }
+                guard resultPath(path) else { throw TransferError.failed("Invalid result path.") }
             }
             if let package = packageRelativePath, let model = modelRelativePath {
-                guard model.hasPrefix(package + "/") else { throw TransferError.failed("El modelo debe estar dentro de su paquete.") }
+                guard model.hasPrefix(package + "/") else { throw TransferError.failed("The model must be inside your package.") }
             }
             if gaussianModelRelativePath != nil, packageRelativePath == nil {
-                throw TransferError.failed("Falta el paquete del resultado Gaussian.")
+                throw TransferError.failed("The Gaussian result package is missing.")
             }
         }
     }
@@ -190,7 +190,7 @@ enum HybridTransfer {
         static func acquire(directory: URL, id: UUID) throws -> ReceivingLease {
             let key = directory.resolvingSymlinksInPath().path + "/" + id.uuidString
             lock.lock(); defer { lock.unlock() }
-            guard active.insert(key).inserted else { throw TransferError.failed("Esta captura ya se está transfiriendo. Espera a que termine la conexión anterior y vuelve a intentar.") }
+            guard active.insert(key).inserted else { throw TransferError.failed("This capture is already being transferred. Wait until the previous connection ends and try again.") }
             return ReceivingLease(key: key)
         }
         deinit { Self.lock.lock(); Self.active.remove(key); Self.lock.unlock() }
@@ -203,12 +203,12 @@ enum HybridTransfer {
     static func pairingKey(_ code: String) throws -> SymmetricKey {
         let clean = code.lowercased().filter { !$0.isWhitespace && $0 != "-" }
         guard clean.count == 32, clean.allSatisfy({ $0.isHexDigit && $0.isASCII }) else {
-            throw TransferError.failed("Pega la clave de sesión de 32 caracteres que muestra Forma Desktop.")
+            throw TransferError.failed("Paste the 32-character session key displayed in Forma Desktop.")
         }
         var bytes = Data()
         for offset in stride(from: 0, to: 32, by: 2) {
             let a = clean.index(clean.startIndex, offsetBy: offset), b = clean.index(a, offsetBy: 2)
-            guard let byte = UInt8(clean[a..<b], radix: 16) else { throw TransferError.failed("Clave de sesión no válida.") }
+            guard let byte = UInt8(clean[a..<b], radix: 16) else { throw TransferError.failed("Invalid session key.") }
             bytes.append(byte)
         }
         return SymmetricKey(data: bytes)
@@ -217,7 +217,7 @@ enum HybridTransfer {
     static func randomBytes(_ count: Int) throws -> Data {
         var bytes = [UInt8](repeating: 0, count: count)
         guard SecRandomCopyBytes(kSecRandomDefault, count, &bytes) == errSecSuccess else {
-            throw TransferError.failed("No se pudo crear una clave segura para esta sesión.")
+            throw TransferError.failed("Could not create a secure key for this session.")
         }
         return Data(bytes)
     }
@@ -256,7 +256,7 @@ enum HybridTransfer {
     }
 
     private static func withUSBChannel<Value>(port: UInt16, operation: (Channel) async throws -> Value) async throws -> Value {
-        guard let port = NWEndpoint.Port(rawValue: port) else { throw TransferError.failed("Puerto USB no válido.") }
+        guard let port = NWEndpoint.Port(rawValue: port) else { throw TransferError.failed("Invalid USB port.") }
         let listener = try NWListener(using: .tcp, on: port)
         let gate = ConnectionGate()
         let connection: NWConnection = try await withTaskCancellationHandler(operation: {
@@ -312,10 +312,10 @@ enum HybridTransfer {
         do { response = try await channel.readExactly(32) }
         catch {
             try Task.checkCancellation()
-            throw TransferError.failed("No se completó la autenticación con la Mac. Comprueba su clave de sesión y vuelve a conectar. \(error.localizedDescription)")
+            throw TransferError.failed("Authentication with Mac was not completed. Check your login key and reconnect. \(error.localizedDescription)")
         }
         guard HMAC<SHA256>.isValidAuthenticationCode(response, authenticating: challenge + Data("server".utf8), using: key) else {
-            throw TransferError.failed("La clave de sesión del Mac no coincide.")
+            throw TransferError.failed("The Mac session key doesn't match.")
         }
         return Cipher(channel: channel, pairingKey: key, challenge: challenge, sending: "client", receiving: "server")
     }
@@ -327,10 +327,10 @@ enum HybridTransfer {
             try await cipher.send(JSONEncoder().encode(Header(kind: "status-query", jobID: jobID, version: 1)))
             let response = try JSONDecoder().decode(Header.self, from: await cipher.receive())
             guard response.kind == "status-response", response.version == 1, response.jobID == jobID else {
-                throw TransferError.failed("El Mac no confirmó el trabajo consultado. Actualiza ambas apps si no admiten consultas de estado.")
+                throw TransferError.failed("The Mac did not confirm the work consulted. It updates both apps if they do not support status queries.")
             }
             if let message = response.message { throw TransferError.failed(message) }
-            guard let status = response.status else { throw TransferError.failed("El Mac no envió el estado del trabajo.") }
+            guard let status = response.status else { throw TransferError.failed("The Mac didn't send the state of work.") }
             try status.validate(jobID: jobID)
             return status
         }, onCancel: { channel.cancel() })
@@ -346,7 +346,7 @@ enum HybridTransfer {
             defer { channel.cancel() }
             try Task.checkCancellation()
             try processingRequest?.validate()
-            guard duration.isFinite, duration >= 0 else { throw TransferError.failed("Duración de captura no válida.") }
+            guard duration.isFinite, duration >= 0 else { throw TransferError.failed("Unvalid capture duration.") }
             let cipher = try await clientCipher(channel: channel, key: key, stage: stage)
             let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("FormaHybridSend-\(UUID().uuidString)")
             try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: false)
@@ -361,14 +361,14 @@ enum HybridTransfer {
                 sources["procesamiento.json"] = request
             }
             guard let enumerator = FileManager.default.enumerator(atPath: datasetDirectory.path) else {
-                throw TransferError.failed("No se pudieron enumerar las fuentes de la captura.")
+                throw TransferError.failed("Couldn’t list the capture source files.")
             }
             while let relative = enumerator.nextObject() as? String {
                 try Task.checkCancellation()
-                guard ScanStore.safeRelativePath(relative) else { throw TransferError.failed("Ruta de fuentes no válida.") }
+                guard ScanStore.safeRelativePath(relative) else { throw TransferError.failed("Invalid source file path.") }
                 let url = datasetDirectory.appendingPathComponent(relative)
                 let values = try url.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
-                guard values.isSymbolicLink != true else { throw TransferError.failed("Las fuentes contienen un enlace que no se puede transferir.") }
+                guard values.isSymbolicLink != true else { throw TransferError.failed("Sources contain a link that cannot be transferred.") }
                 if values.isRegularFile == true { sources["dataset/" + relative] = url }
             }
             let paths = sources.keys.sorted()
@@ -386,7 +386,7 @@ enum HybridTransfer {
                 hashedBytes += Double(sizes[index])
                 return FileDescriptor(path: path, bytes: sizes[index], sha256: sha)
             }
-            guard sources["dataset/dataset.json"] != nil else { throw TransferError.failed("Falta la calibración de la captura.") }
+            guard sources["dataset/dataset.json"] != nil else { throw TransferError.failed("The capture calibration is missing.") }
             let manifest = Manifest(duration: duration, files: files)
             let job = try manifest.id, manifestSHA = try manifest.sha256
             stage(.negotiating)
@@ -397,9 +397,9 @@ enum HybridTransfer {
             try await cipher.send(encoder.encode(Header(kind: "manifest-done")))
             let acceptance: Header
             do { acceptance = try JSONDecoder().decode(Header.self, from: await cipher.receive()) }
-            catch { throw TransferError.failed("El Mac no pudo negociar la transferencia reanudable. Actualiza ambas apps y vuelve a conectar. \(error.localizedDescription)") }
+            catch { throw TransferError.failed("The Mac could not negotiate the restartable transfer. Update both apps and reconnect. \(error.localizedDescription)") }
             guard acceptance.jobID == job, acceptance.manifestSHA256 == manifestSHA else {
-                throw TransferError.failed("El Mac confirmó otra captura.")
+                throw TransferError.failed("The Mac confirmed another capture.")
             }
             let total = files.reduce(0.0) { $0 + Double($1.bytes) }
             var statistics = TransferMetrics(), accounted = 0.0
@@ -409,16 +409,16 @@ enum HybridTransfer {
                 statistics.resumedPayloadBytes = files.reduce(0) { $0 + $1.bytes }
                 metrics(statistics); progress(1); return job
             }
-            guard acceptance.kind == "ready" else { throw TransferError.failed("El Mac no aceptó las fuentes.") }
+            guard acceptance.kind == "ready" else { throw TransferError.failed("The Mac didn't accept the sources.") }
             for file in files {
                 try Task.checkCancellation()
                 let url = sources[file.path]!
-                guard try size(url) == file.bytes else { throw TransferError.failed("Una fuente cambió durante la transferencia.") }
+                guard try size(url) == file.bytes else { throw TransferError.failed("A source changed during the transfer.") }
                 try await cipher.send(encoder.encode(Header(kind: "file", path: file.path, bytes: file.bytes, sha256: file.sha256)))
                 let request = try JSONDecoder().decode(Header.self, from: await cipher.receive())
                 guard request.kind == "resume-file", request.path == file.path, let offset = request.bytes,
                       offset >= 0, offset <= file.bytes, let prefixSHA = request.sha256, validSHA(prefixSHA) else {
-                    throw TransferError.failed("El punto de reanudación del Mac no es válido.")
+                    throw TransferError.failed("The restart point of the Mac is invalid.")
                 }
                 let localPrefix = offset == file.bytes ? file.sha256 : try digest(url, prefixBytes: offset)
                 let resumed = localPrefix == prefixSHA ? offset : 0
@@ -431,24 +431,24 @@ enum HybridTransfer {
                     var actual = resumed
                     while let data = try autoreleasepool(invoking: { try handle.read(upToCount: chunkBytes) }), !data.isEmpty {
                         try Task.checkCancellation()
-                        guard Int64(data.count) <= file.bytes - actual else { throw TransferError.failed("Una fuente cambió durante la transferencia.") }
+                        guard Int64(data.count) <= file.bytes - actual else { throw TransferError.failed("A source changed during the transfer.") }
                         try await cipher.send(data)
                         actual += Int64(data.count); statistics.transmittedPayloadBytes += Int64(data.count); accounted += Double(data.count)
                         progress(total > 0 ? min(1, accounted / total) : 1)
                     }
                     try handle.close()
-                    guard actual == file.bytes else { throw TransferError.failed("Una fuente cambió durante la transferencia.") }
+                    guard actual == file.bytes else { throw TransferError.failed("A source changed during the transfer.") }
                 } catch { try? handle.close(); throw error }
                 let verified = try JSONDecoder().decode(Header.self, from: await cipher.receive())
                 guard verified.kind == "file-verified", verified.path == file.path else {
-                    throw TransferError.failed("El Mac no verificó una fuente.")
+                    throw TransferError.failed("The Mac didn't check a source.")
                 }
             }
             stage(.verifying)
             try await cipher.send(encoder.encode(Header(kind: "done")))
             let acknowledged = try JSONDecoder().decode(Header.self, from: await cipher.receive())
             guard acknowledged.kind == "committed", acknowledged.jobID == job, acknowledged.manifestSHA256 == manifestSHA else {
-                throw TransferError.failed("El Mac no confirmó los archivos.")
+                throw TransferError.failed("The Mac didn't confirm the files.")
             }
             metrics(statistics); progress(1)
             return job
@@ -465,7 +465,7 @@ enum HybridTransfer {
         ScanStore.safeRelativePath(path) && (path == "malla-original.json" || path == "procesamiento.json" || path.hasPrefix("dataset/"))
     }
     static func digest(_ url: URL, prefixBytes: Int64) throws -> String {
-        guard let hash = try prefixHash(url, bytes: prefixBytes) else { throw TransferError.failed("Una fuente cambió durante la verificación.") }
+        guard let hash = try prefixHash(url, bytes: prefixBytes) else { throw TransferError.failed("A source changed during verification.") }
         return hex(hash.finalize())
     }
     static func prefixHash(_ url: URL, bytes: Int64) throws -> SHA256? {
@@ -532,7 +532,7 @@ enum HybridTransfer {
                     connection.receive(minimumIncompleteLength: 1, maximumLength: needed) { bytes, _, complete, error in
                         if let error { continuation.resume(throwing: error) }
                         else if let bytes, !bytes.isEmpty { continuation.resume(returning: bytes) }
-                        else { continuation.resume(throwing: TransferError.failed(complete ? "La conexión local se cerró." : "No se recibieron datos.")) }
+                        else { continuation.resume(throwing: TransferError.failed(complete ? "Local connection's closed." : "No data were received.")) }
                     }
                 }
                 data.append(part)
@@ -564,7 +564,7 @@ enum HybridTransfer {
         }
         func send(_ plaintext: Data) async throws {
             let sealed = try AES.GCM.seal(plaintext, using: key, authenticating: aad(sending, sent))
-            guard let bytes = sealed.combined, bytes.count <= HybridTransfer.chunkBytes + 4096 else { throw TransferError.failed("Bloque local demasiado grande.") }
+            guard let bytes = sealed.combined, bytes.count <= HybridTransfer.chunkBytes + 4096 else { throw TransferError.failed("Local block too big.") }
             var length = UInt32(bytes.count).bigEndian
             try await channel.write(withUnsafeBytes(of: &length) { Data($0) })
             try await channel.write(bytes); sent += 1
@@ -572,7 +572,7 @@ enum HybridTransfer {
         func receive() async throws -> Data {
             let header = try await channel.readExactly(4)
             let length = header.reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
-            guard length >= 28, length <= HybridTransfer.chunkBytes + 4096 else { throw TransferError.failed("El bloque local no es válido.") }
+            guard length >= 28, length <= HybridTransfer.chunkBytes + 4096 else { throw TransferError.failed("The local block is not valid.") }
             let bytes = try await channel.readExactly(Int(length))
             let data = try AES.GCM.open(AES.GCM.SealedBox(combined: bytes), using: key, authenticating: aad(receiving, received))
             received += 1; return data
@@ -583,7 +583,7 @@ enum HybridTransfer {
 @MainActor
 final class HybridTransferBrowser: ObservableObject {
     @Published private(set) var peers: [HybridTransfer.Peer] = []
-    @Published private(set) var status = "Buscando Forma Desktop en tu red local"
+    @Published private(set) var status = "Searching Forma Desktop on your local network"
     private var browser: NWBrowser?
     private var generation = UUID()
     nonisolated static func networkParameters(peerToPeer: Bool) -> NWParameters {
@@ -609,7 +609,7 @@ final class HybridTransferBrowser: ObservableObject {
     func start(peerToPeer: Bool = false) {
         stop()
         let generation = self.generation
-        status = peerToPeer ? "Buscando un Mac cercano con Forma Desktop" : "Buscando Forma Desktop en tu red local"
+        status = peerToPeer ? "Looking for a close Mac with Forma Desktop" : "Searching Forma Desktop on your local network"
         let browser = NWBrowser(for: .bonjour(type: HybridTransfer.serviceType, domain: nil),
                                 using: Self.networkParameters(peerToPeer: peerToPeer))
         self.browser = browser
@@ -619,7 +619,7 @@ final class HybridTransferBrowser: ObservableObject {
             Task { @MainActor in
                 guard self?.generation == generation else { return }
                 self?.peers = peers
-                self?.status = peers.isEmpty ? (peerToPeer ? "No hay un Mac cercano recibiendo" : "No hay un Mac recibiendo en esta red Wi-Fi") : "Elige tu Mac"
+                self?.status = peers.isEmpty ? (peerToPeer ? "There is no close Mac receiving" : "There is no Mac receiving on this Wi-Fi network") : "Choose your Mac"
             }
         }
         browser.stateUpdateHandler = { [weak self] state in
@@ -636,7 +636,7 @@ final class HybridTransferBrowser: ObservableObject {
 @MainActor
 final class HybridTransferReceiver: ObservableObject {
     @Published private(set) var pairingCode = ""
-    @Published private(set) var status = "Recepción desactivada"
+    @Published private(set) var status = "Deactivated reception"
     @Published private(set) var isListening = false
     @Published private(set) var listeningPort: UInt16?
     private var listener: NWListener?
@@ -644,7 +644,7 @@ final class HybridTransferReceiver: ObservableObject {
     private var generation = UUID()
     @Published private(set) var isUSBContinuousEnabled = false
     @Published private(set) var usbConnectionActive = false
-    @Published private(set) var usbStatus = "USB-C desactivado"
+    @Published private(set) var usbStatus = "USB-C disabled"
     private var usbGeneration = UUID()
     private var usbLoopTask: Task<Void, Never>?
     private var usbConnection: NWConnection?
@@ -666,12 +666,12 @@ final class HybridTransferReceiver: ObservableObject {
                     onReceive: @escaping @Sendable (HybridTransfer.ReceivedJob) -> Void) throws {
         guard !isUSBContinuousEnabled else { return }
         let key = try HybridTransfer.pairingKey(pairingCode)
-        guard let endpointPort = NWEndpoint.Port(rawValue: port) else { throw HybridTransfer.TransferError.failed("Puerto USB no válido.") }
+        guard let endpointPort = NWEndpoint.Port(rawValue: port) else { throw HybridTransfer.TransferError.failed("Invalid USB port.") }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         usbGeneration = UUID()
         let scope = usbGeneration, reception = generation
         isUSBContinuousEnabled = true; usbConnectionActive = false; usbLastIssue = nil
-        usbStatus = "USB-C activo · esperando una operación del iPhone"
+        usbStatus = "Active USB-C · waiting for an iPhone operation"
         usbLoopTask = Task.detached(priority: .utility) { [weak self] in
             var backoff = 0.25
             while !Task.isCancelled {
@@ -709,7 +709,7 @@ final class HybridTransferReceiver: ObservableObject {
         usbLoopTask?.cancel(); usbLoopTask = nil
         usbConnection?.cancel(); usbConnection = nil
         isUSBContinuousEnabled = false; usbConnectionActive = false; usbLastIssue = nil
-        usbStatus = "USB-C desactivado"
+        usbStatus = "USB-C disabled"
     }
     private func currentUSB(_ scope: UUID, reception: UUID) -> Bool {
         isUSBContinuousEnabled && usbGeneration == scope && generation == reception
@@ -721,7 +721,7 @@ final class HybridTransferReceiver: ObservableObject {
     private func authenticatedUSB(scope: UUID, reception: UUID) {
         guard currentUSB(scope, reception: reception) else { return }
         usbConnectionActive = true; usbLastIssue = nil
-        if usbStatus != "USB-C conectado · atendiendo la operación" { usbStatus = "USB-C conectado · atendiendo la operación" }
+        if usbStatus != "USB-C connected · attending operation" { usbStatus = "USB-C connected · attending operation" }
     }
     private func settledUSB(scope: UUID, reception: UUID, error: Error?) {
         guard currentUSB(scope, reception: reception) else { return }
@@ -729,16 +729,16 @@ final class HybridTransferReceiver: ObservableObject {
         usbConnectionActive = false; usbConnection = nil
         if let error {
             if !Self.isWaitingUSBError(error) { usbLastIssue = error.localizedDescription }
-            else if hadConnection { usbLastIssue = "La conexión se interrumpió; los parciales se conservan para reintentar." }
+            else if hadConnection { usbLastIssue = "The connection was interrupted; the partials are retained to try again." }
         } else { usbLastIssue = nil }
-        let message = "USB-C activo · esperando una operación del iPhone" + (usbLastIssue.map { " · " + $0 } ?? "")
+        let message = "Active USB-C · waiting for an iPhone operation" + (usbLastIssue.map { " · " + $0 } ?? "")
         if usbStatus != message { usbStatus = message }
     }
     private func endedUSB(scope: UUID, reception: UUID) {
         guard currentUSB(scope, reception: reception) else { return }
         usbLoopTask = nil; usbConnection?.cancel(); usbConnection = nil
         isUSBContinuousEnabled = false; usbConnectionActive = false
-        usbStatus = "USB-C desactivado"
+        usbStatus = "USB-C disabled"
     }
     nonisolated private static func isWaitingUSBError(_ error: Error) -> Bool {
         if let network = error as? NWError, case .posix(let code) = network {
@@ -753,20 +753,20 @@ final class HybridTransferReceiver: ObservableObject {
                     onCommand: HybridTransfer.CommandProvider? = nil,
                     onResult: HybridTransfer.ResultProvider? = nil,
                     onReceive: @escaping @Sendable (HybridTransfer.ReceivedJob) -> Void) throws {
-        guard !isUSBContinuousEnabled else { throw HybridTransfer.TransferError.failed("USB-C continuo ya está activo. No hace falta conectar otra vez.") }
+        guard !isUSBContinuousEnabled else { throw HybridTransfer.TransferError.failed("Continuous USB-C is already active. No need to connect again.") }
         let key = try HybridTransfer.pairingKey(pairingCode)
-        guard let port = NWEndpoint.Port(rawValue: port) else { throw HybridTransfer.TransferError.failed("Puerto USB no válido.") }
+        guard let port = NWEndpoint.Port(rawValue: port) else { throw HybridTransfer.TransferError.failed("Invalid USB port.") }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let connection = NWConnection(host: NWEndpoint.Host(host), port: port, using: .tcp)
         let id = UUID(), receiver = self
-        status = "Conectando al iPhone por USB-C"
+        status = "Connecting to iPhone via USB-C"
         tasks[id] = Task.detached(priority: .userInitiated) {
             do {
                 if let job = try await Self.receive(connection, key: key, directory: directory, acknowledgementPolicy: acknowledgementPolicy, onStatus: onStatus, onCommand: onCommand, onResult: onResult) {
                     onReceive(job)
-                    await receiver.finished(id, status: "Captura USB-C recibida y verificada")
-                } else { await receiver.finished(id, status: "Consulta USB-C atendida con cifrado local") }
-            } catch { await receiver.finished(id, status: "USB-C interrumpido: \(error.localizedDescription)") }
+                    await receiver.finished(id, status: "USB-C Capture Received and Verified")
+                } else { await receiver.finished(id, status: "USB-C query serviced with local encryption") }
+            } catch { await receiver.finished(id, status: "USB-C interrupted: \(error.localizedDescription)") }
         }
     }
 
@@ -778,7 +778,7 @@ final class HybridTransferReceiver: ObservableObject {
                onReceive: @escaping @Sendable (HybridTransfer.ReceivedJob) -> Void) throws {
         stop()
         let generation = self.generation
-        status = "Abriendo recepción local"
+        status = "Opening local reception"
         pairingCode = try HybridTransfer.randomBytes(16).map { String(format: "%02x", $0) }.joined()
         let key = try HybridTransfer.pairingKey(pairingCode)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -791,7 +791,7 @@ final class HybridTransferReceiver: ObservableObject {
             Task { @MainActor in
                 guard self?.generation == generation else { return }
                 switch state {
-                case .ready: self?.isListening = true; self?.listeningPort = listener.port?.rawValue; self?.status = "Listo para recibir fuentes cifradas del iPhone"
+                case .ready: self?.isListening = true; self?.listeningPort = listener.port?.rawValue; self?.status = "Ready to receive encrypted iPhone source files"
                 case .failed(let error): self?.isListening = false; self?.status = error.localizedDescription
                 default: break
                 }
@@ -806,10 +806,10 @@ final class HybridTransferReceiver: ObservableObject {
                     do {
                         if let job = try await Self.receive(connection, key: key, directory: directory, acknowledgementPolicy: acknowledgementPolicy, onStatus: onStatus, onCommand: onCommand, onResult: onResult) {
                             onReceive(job)
-                            await receiver.finished(id, status: "Captura recibida y verificada")
-                        } else { await receiver.finished(id, status: "Consulta atendida con cifrado local") }
+                            await receiver.finished(id, status: "Capture received and verified")
+                        } else { await receiver.finished(id, status: "Locally encrypted serviced query") }
                     } catch {
-                        await receiver.finished(id, status: "Transferencia interrumpida: \(error.localizedDescription)")
+                        await receiver.finished(id, status: "Interrupted transfer: \(error.localizedDescription)")
                     }
                 }
             }
@@ -821,7 +821,7 @@ final class HybridTransferReceiver: ObservableObject {
         stopContinuousUSB()
         listener?.cancel(); listener = nil
         for task in tasks.values { task.cancel() }; tasks.removeAll()
-        isListening = false; listeningPort = nil; status = "Recepción desactivada"; pairingCode = ""
+        isListening = false; listeningPort = nil; status = "Deactivated reception"; pairingCode = ""
     }
     private func finished(_ id: UUID, status: String) {
         // stop() removes every old task. Its later cancellation must not replace
@@ -832,13 +832,13 @@ final class HybridTransferReceiver: ObservableObject {
 
     /// Reject links at every component before touching an owned staging file.
     nonisolated private static func checkedURL(root: URL, path: String) throws -> URL {
-        guard ScanStore.safeRelativePath(path) else { throw HybridTransfer.TransferError.failed("Ruta recibida no válida.") }
+        guard ScanStore.safeRelativePath(path) else { throw HybridTransfer.TransferError.failed("Invalid route received.") }
         var cursor = root
         for component in [String?](arrayLiteral: nil) + path.split(separator: "/").map({ Optional(String($0)) }) {
             if let component { cursor.appendPathComponent(component) }
             if let attributes = try? FileManager.default.attributesOfItem(atPath: cursor.path),
                attributes[.type] as? FileAttributeType == .typeSymbolicLink {
-                throw HybridTransfer.TransferError.failed("El destino contiene un enlace; se conservó sin modificar.")
+                throw HybridTransfer.TransferError.failed("The destination contains a link; it was preserved unchanged.")
             }
         }
         return cursor
@@ -851,7 +851,7 @@ final class HybridTransferReceiver: ObservableObject {
             let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
             guard attributes[.type] as? FileAttributeType == .typeRegular,
                   try HybridTransfer.size(url) == file.bytes, try HybridTransfer.digest(url) == file.sha256 else {
-                throw HybridTransfer.TransferError.failed("Una fuente recibida no supera la verificación SHA-256. Se conservó la captura para revisarla.")
+                throw HybridTransfer.TransferError.failed("A received file failed SHA-256 verification. Forma kept the capture for review.")
             }
         }
         _ = try RGBDDatasetManifest.load(from: root.appendingPathComponent("dataset"))
@@ -869,7 +869,7 @@ final class HybridTransferReceiver: ObservableObject {
         acknowledgementPolicy: @escaping @Sendable (HybridTransfer.ReceivedJob) -> Bool) async throws -> HybridTransfer.ReceivedJob {
         guard first.version == 2, let id = first.jobID, let duration = first.duration, duration.isFinite, duration >= 0,
               let manifestSHA = first.manifestSHA256, HybridTransfer.validSHA(manifestSHA) else {
-            throw HybridTransfer.TransferError.failed("Cabecera reanudable no válida.")
+            throw HybridTransfer.TransferError.failed("Invalid reset header.")
         }
         let decoder = JSONDecoder(), encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
@@ -881,16 +881,16 @@ final class HybridTransferReceiver: ObservableObject {
             guard header.kind == "manifest-file", let path = header.path, HybridTransfer.validPath(path),
                   paths.insert(path).inserted, let count = header.bytes, count >= 0,
                   let sha = header.sha256, HybridTransfer.validSHA(sha) else {
-                throw HybridTransfer.TransferError.failed("Inventario de fuentes no válido.")
+                throw HybridTransfer.TransferError.failed("Inventory of invalid sources.")
             }
             files.append(.init(path: path, bytes: count, sha256: sha))
         }
         guard paths.contains("dataset/dataset.json"), paths.contains("malla-original.json") else {
-            throw HybridTransfer.TransferError.failed("Falta la calibración o la malla original.")
+            throw HybridTransfer.TransferError.failed("The original calibration or mesh is missing.")
         }
         let manifest = HybridTransfer.Manifest(duration: duration, files: files.sorted { $0.path < $1.path })
         guard try manifest.sha256 == manifestSHA, try manifest.id == id else {
-            throw HybridTransfer.TransferError.failed("La identidad SHA-256 de la captura no coincide.")
+            throw HybridTransfer.TransferError.failed("The SHA-256 identity of the capture does not match.")
         }
         let lease = try HybridTransfer.ReceivingLease.acquire(directory: directory, id: id)
         defer { withExtendedLifetime(lease) {} }
@@ -901,7 +901,7 @@ final class HybridTransferReceiver: ObservableObject {
         if FileManager.default.fileExists(atPath: final.path) {
             let metadata = try checkedURL(root: final, path: ".transfer.json")
             guard try decoder.decode(HybridTransfer.TransferReceipt.self, from: Data(contentsOf: metadata)) == receipt else {
-                throw HybridTransfer.TransferError.failed("Ya existe otro trabajo con esta identidad; no se sobrescribió.")
+                throw HybridTransfer.TransferError.failed("There is already another work with this identity; it was not overwritten.")
             }
             try verifyFiles(manifest, root: final)
             if acknowledgementPolicy(job) { try? await cipher.send(encoder.encode(committed)) }
@@ -914,11 +914,11 @@ final class HybridTransferReceiver: ObservableObject {
         let metadata = try checkedURL(root: staging, path: ".transfer.json")
         if FileManager.default.fileExists(atPath: metadata.path) {
             guard try decoder.decode(HybridTransfer.TransferReceipt.self, from: Data(contentsOf: metadata)) == receipt else {
-                throw HybridTransfer.TransferError.failed("Los archivos parciales pertenecen a otra captura; se conservaron.")
+                throw HybridTransfer.TransferError.failed("Partial files belong to another capture; they were retained.")
             }
         } else {
             guard try FileManager.default.contentsOfDirectory(atPath: staging.path).isEmpty else {
-                throw HybridTransfer.TransferError.failed("El destino parcial no tiene un inventario verificable; se conservó.")
+                throw HybridTransfer.TransferError.failed("Partial destination does not have a verifiable inventory; it was retained.")
             }
             try encoder.encode(receipt).write(to: metadata, options: .atomic)
         }
@@ -929,26 +929,26 @@ final class HybridTransferReceiver: ObservableObject {
             let header = try decoder.decode(HybridTransfer.Header.self, from: await cipher.receive())
             guard header.kind == "file", header.path == descriptor.path, header.bytes == descriptor.bytes,
                   header.sha256 == descriptor.sha256 else {
-                throw HybridTransfer.TransferError.failed("La fuente no coincide con el inventario acordado.")
+                throw HybridTransfer.TransferError.failed("The source does not match the agreed inventory.")
             }
             let file = try checkedURL(root: staging, path: descriptor.path)
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             var offset: Int64 = 0, hash = SHA256()
             if FileManager.default.fileExists(atPath: file.path) {
                 let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
-                guard attributes[.type] as? FileAttributeType == .typeRegular else { throw HybridTransfer.TransferError.failed("El destino parcial no es un archivo.") }
+                guard attributes[.type] as? FileAttributeType == .typeRegular else { throw HybridTransfer.TransferError.failed("Partial destination is not a file.") }
                 offset = try HybridTransfer.size(file)
                 if offset <= descriptor.bytes, let prefix = try HybridTransfer.prefixHash(file, bytes: offset) {
                     hash = prefix
                     if offset == descriptor.bytes, HybridTransfer.hex(hash.finalize()) != descriptor.sha256 { offset = 0; hash = SHA256() }
                 } else { offset = 0 }
             } else {
-                guard FileManager.default.createFile(atPath: file.path, contents: nil) else { throw HybridTransfer.TransferError.failed("No se pudo crear una fuente parcial.") }
+                guard FileManager.default.createFile(atPath: file.path, contents: nil) else { throw HybridTransfer.TransferError.failed("Could not create partial source.") }
             }
             try await cipher.send(encoder.encode(HybridTransfer.Header(kind: "resume-file", path: descriptor.path, bytes: offset, sha256: HybridTransfer.hex(hash.finalize()))))
             let decision = try decoder.decode(HybridTransfer.Header.self, from: await cipher.receive())
             guard decision.path == descriptor.path, decision.kind == "append-file" || decision.kind == "restart-file" else {
-                throw HybridTransfer.TransferError.failed("Respuesta de reanudación no válida.")
+                throw HybridTransfer.TransferError.failed("Invalid resumption response.")
             }
             if decision.kind == "restart-file" { offset = 0; hash = SHA256() }
             let handle = try FileHandle(forWritingTo: file)
@@ -960,20 +960,20 @@ final class HybridTransferReceiver: ObservableObject {
                     try Task.checkCancellation()
                     let bytes = try await cipher.receive()
                     guard !bytes.isEmpty, Int64(bytes.count) <= descriptor.bytes - received else {
-                        throw HybridTransfer.TransferError.failed("Tamaño de fuente recibida no válido.")
+                        throw HybridTransfer.TransferError.failed("Invalid size for the incoming file.")
                     }
                     try autoreleasepool { try handle.write(contentsOf: bytes); hash.update(data: bytes) }
                     received += Int64(bytes.count)
                 }
                 try handle.synchronize(); try handle.close()
                 guard HybridTransfer.hex(hash.finalize()) == descriptor.sha256 else {
-                    throw HybridTransfer.TransferError.failed("La huella SHA-256 de una fuente no coincide; se conserva el parcial para reintentar.")
+                    throw HybridTransfer.TransferError.failed("The SHA-256 print of a source does not match; the partial is retained to retry.")
                 }
             } catch { try? handle.close(); throw error }
             try await cipher.send(encoder.encode(HybridTransfer.Header(kind: "file-verified", path: descriptor.path)))
         }
         let done = try decoder.decode(HybridTransfer.Header.self, from: await cipher.receive())
-        guard done.kind == "done" else { throw HybridTransfer.TransferError.failed("La captura no terminó correctamente.") }
+        guard done.kind == "done" else { throw HybridTransfer.TransferError.failed("The capture didn't end properly.") }
         _ = try RGBDDatasetManifest.load(from: staging.appendingPathComponent("dataset"))
         try validateProcessingRequest(root: staging)
         try Task.checkCancellation()
@@ -1000,7 +1000,7 @@ final class HybridTransferReceiver: ObservableObject {
             do { answer = try await channel.readExactly(32); timeout.cancel() }
             catch { timeout.cancel(); throw error }
             guard HMAC<SHA256>.isValidAuthenticationCode(answer, authenticating: challenge + Data("client".utf8), using: key) else {
-                throw HybridTransfer.TransferError.failed("Clave de sesión incorrecta.")
+                throw HybridTransfer.TransferError.failed("Wrong session key.")
             }
             try await channel.write(Data(HMAC<SHA256>.authenticationCode(for: challenge + Data("server".utf8), using: key)))
             await onAuthenticated?()
@@ -1009,11 +1009,11 @@ final class HybridTransferReceiver: ObservableObject {
             let first = try JSONDecoder().decode(HybridTransfer.Header.self, from: await cipher.receive())
             if first.kind == "command-query" {
                 guard first.version == 1, let command = first.command, first.jobID == command.jobID else {
-                    throw HybridTransfer.TransferError.failed("Comando remoto no válido.")
+                    throw HybridTransfer.TransferError.failed("Invalid remote command.")
                 }
                 var response = HybridTransfer.Header(kind: "command-response", jobID: command.jobID, version: 1)
                 do {
-                    guard let onCommand else { throw HybridTransfer.TransferError.failed("Esta recepción no admite comandos remotos. Actualiza Forma Desktop.") }
+                    guard let onCommand else { throw HybridTransfer.TransferError.failed("Update Forma Desktop to use remote controls.") }
                     try Task.checkCancellation()
                     let reply = try await onCommand(command)
                     try reply.validate(command: command)
@@ -1024,13 +1024,13 @@ final class HybridTransferReceiver: ObservableObject {
             }
             if first.kind == "result-query" {
                 guard first.version == 2, let id = first.jobID else {
-                    throw HybridTransfer.TransferError.failed("Consulta de resultado no válida.")
+                    throw HybridTransfer.TransferError.failed("Invalid result query.")
                 }
                 do {
-                    guard let onResult else { throw HybridTransfer.TransferError.failed("Esta recepción no ofrece descargas de resultados. Actualiza Forma Desktop.") }
+                    guard let onResult else { throw HybridTransfer.TransferError.failed("Update Forma Desktop to download results.") }
                     try Task.checkCancellation()
                     let source = try await onResult(id)
-                    guard source.descriptor.jobID == id else { throw HybridTransfer.TransferError.failed("El resultado pertenece a otro trabajo.") }
+                    guard source.descriptor.jobID == id else { throw HybridTransfer.TransferError.failed("The result belongs to another job.") }
                     try await HybridTransfer.serveResult(source, cipher: cipher, expectedManifestSHA256: first.manifestSHA256)
                 } catch {
                     try? await cipher.send(JSONEncoder().encode(HybridTransfer.Header(kind: "result-error", jobID: id, message: error.localizedDescription)))
@@ -1039,10 +1039,10 @@ final class HybridTransferReceiver: ObservableObject {
                 return nil
             }
             if first.kind == "status-query" {
-                guard first.version == 1, let id = first.jobID else { throw HybridTransfer.TransferError.failed("Consulta de trabajo no válida.") }
+                guard first.version == 1, let id = first.jobID else { throw HybridTransfer.TransferError.failed("Invalid job status request.") }
                 var response = HybridTransfer.Header(kind: "status-response", jobID: id, version: 1)
                 do {
-                    guard let onStatus else { throw HybridTransfer.TransferError.failed("Esta recepción no ofrece consultas de estado. Actualiza Forma Desktop o revisa el trabajo en la Mac.") }
+                    guard let onStatus else { throw HybridTransfer.TransferError.failed("Update Forma Desktop to check job status from this device, or check the job on your Mac.") }
                     try Task.checkCancellation()
                     let result = try await onStatus(id)
                     try result.validate(jobID: id)
@@ -1055,7 +1055,7 @@ final class HybridTransferReceiver: ObservableObject {
                 return try await receiveResumable(first: first, cipher: cipher, directory: directory, acknowledgementPolicy: acknowledgementPolicy)
             }
             guard first.kind == "job", let id = first.jobID, let duration = first.duration, duration.isFinite, duration >= 0 else {
-                throw HybridTransfer.TransferError.failed("Cabecera de captura no válida.")
+                throw HybridTransfer.TransferError.failed("Unvalid capture header.")
             }
             let staging = directory.appendingPathComponent(".incoming-\(UUID().uuidString)")
             let final = directory.appendingPathComponent(id.uuidString)
@@ -1069,25 +1069,25 @@ final class HybridTransferReceiver: ObservableObject {
                 guard header.kind == "file", let path = header.path, ScanStore.safeRelativePath(path),
                       path == "malla-original.json" || path.hasPrefix("dataset/"), paths.insert(path).inserted,
                       let count = header.bytes, count >= 0, let expected = header.sha256, expected.count == 64 else {
-                    throw HybridTransfer.TransferError.failed("Archivo de transferencia no válido.")
+                    throw HybridTransfer.TransferError.failed("Invalid transfer file.")
                 }
                 let file = staging.appendingPathComponent(path)
                 try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-                guard FileManager.default.createFile(atPath: file.path, contents: nil) else { throw HybridTransfer.TransferError.failed("No se pudo crear el archivo recibido.") }
+                guard FileManager.default.createFile(atPath: file.path, contents: nil) else { throw HybridTransfer.TransferError.failed("Could not create received file.") }
                 let handle = try FileHandle(forWritingTo: file)
                 do {
                     var received: Int64 = 0, hash = SHA256()
                     while received < count {
                         let bytes = try await cipher.receive()
-                        guard !bytes.isEmpty, Int64(bytes.count) <= count - received else { throw HybridTransfer.TransferError.failed("Tamaño de archivo recibido no válido.") }
+                        guard !bytes.isEmpty, Int64(bytes.count) <= count - received else { throw HybridTransfer.TransferError.failed("File size received invalid.") }
                         try autoreleasepool { try handle.write(contentsOf: bytes); hash.update(data: bytes) }
                         received += Int64(bytes.count)
                     }
                     try handle.close()
-                    guard hash.finalize().map({ String(format: "%02x", $0) }).joined() == expected else { throw HybridTransfer.TransferError.failed("La huella SHA-256 de una fuente no coincide.") }
+                    guard hash.finalize().map({ String(format: "%02x", $0) }).joined() == expected else { throw HybridTransfer.TransferError.failed("A source file’s SHA-256 checksum doesn’t match.") }
                 } catch { try? handle.close(); throw error }
             }
-            guard paths.contains("dataset/dataset.json"), paths.contains("malla-original.json") else { throw HybridTransfer.TransferError.failed("Falta la calibración o la malla original.") }
+            guard paths.contains("dataset/dataset.json"), paths.contains("malla-original.json") else { throw HybridTransfer.TransferError.failed("The original calibration or mesh is missing.") }
             _ = try RGBDDatasetManifest.load(from: staging.appendingPathComponent("dataset"))
             try Task.checkCancellation()
             try JSONEncoder().encode(first).write(to: staging.appendingPathComponent("job.json"), options: .atomic)
@@ -1117,10 +1117,10 @@ extension HybridTransfer {
             try await cipher.send(JSONEncoder().encode(Header(kind: "command-query", jobID: command.jobID, version: 1, command: command)))
             let response = try JSONDecoder().decode(Header.self, from: await cipher.receive())
             guard response.kind == "command-response", response.version == 1, response.jobID == command.jobID else {
-                throw TransferError.failed("El Mac no confirmó el comando. Actualiza ambas apps.")
+                throw TransferError.failed("The Mac did not confirm the command. It updates both apps.")
             }
             if let message = response.message { throw TransferError.failed(message) }
-            guard let reply = response.commandReply else { throw TransferError.failed("El Mac no envió el recibo del comando.") }
+            guard let reply = response.commandReply else { throw TransferError.failed("The Mac didn't send the command receipt.") }
             try reply.validate(command: command)
             return reply
         }, onCancel: { channel.cancel() })
@@ -1154,13 +1154,13 @@ extension HybridTransfer {
     }
 
     private static func resultURL(root: URL, path: String) throws -> URL {
-        guard !path.contains("\0"), ScanStore.safeRelativePath(path) else { throw TransferError.failed("Ruta del resultado no válida.") }
+        guard !path.contains("\0"), ScanStore.safeRelativePath(path) else { throw TransferError.failed("Invalid result path.") }
         var cursor = root
         for component in [String?](arrayLiteral: nil) + path.split(separator: "/").map({ Optional(String($0)) }) {
             if let component { cursor.appendPathComponent(component) }
             if let attrs = try? FileManager.default.attributesOfItem(atPath: cursor.path) {
                 guard attrs[.type] as? FileAttributeType != .typeSymbolicLink else {
-                    throw TransferError.failed("El resultado contiene un enlace. Se conservó sin seguirlo.")
+                    throw TransferError.failed("The result contains a link. It was preserved without following it.")
                 }
             }
         }
@@ -1175,20 +1175,20 @@ extension HybridTransfer {
         try source.descriptor.validate()
         let fm = FileManager.default
         guard try fm.attributesOfItem(atPath: source.directory.path)[.type] as? FileAttributeType == .typeDirectory else {
-            throw TransferError.failed("No existe el paquete publicado del resultado.")
+            throw TransferError.failed("There is no published package of the result.")
         }
         var paths = Set<String>()
         if let package = source.descriptor.packageRelativePath {
             let packageURL = try resultURL(root: source.directory, path: package)
             guard try fm.attributesOfItem(atPath: packageURL.path)[.type] as? FileAttributeType == .typeDirectory,
-                  let enumerator = fm.enumerator(atPath: packageURL.path) else { throw TransferError.failed("El paquete del modelo no es una carpeta.") }
+                  let enumerator = fm.enumerator(atPath: packageURL.path) else { throw TransferError.failed("The model package is not a folder.") }
             while let relative = enumerator.nextObject() as? String {
                 try Task.checkCancellation()
                 let path = package + "/" + relative
-                guard resultPath(path) else { throw TransferError.failed("El paquete contiene una ruta de fuentes o metadatos ajenos al resultado.") }
+                guard resultPath(path) else { throw TransferError.failed("The package contains a path of sources or metadata other than the result.") }
                 let file = try resultURL(root: source.directory, path: path)
                 let type = try fm.attributesOfItem(atPath: file.path)[.type] as? FileAttributeType
-                guard type == .typeRegular || type == .typeDirectory else { throw TransferError.failed("El paquete contiene un archivo especial.") }
+                guard type == .typeRegular || type == .typeDirectory else { throw TransferError.failed("The package contains a special file.") }
                 if type == .typeRegular { paths.insert(path) }
             }
         }
@@ -1200,7 +1200,7 @@ extension HybridTransfer {
         for path in paths {
             let url = try resultURL(root: source.directory, path: path)
             guard try fm.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType == .typeRegular else {
-                throw TransferError.failed("Falta un archivo publicado del resultado.")
+                throw TransferError.failed("Missing a published result file.")
             }
             files[path] = url
         }
@@ -1211,43 +1211,43 @@ extension HybridTransfer {
     static func loadDownloadedResult(from directory: URL) throws -> DownloadedResult {
         let receiptURL = try resultURL(root: directory, path: ".result-transfer.json")
         guard try FileManager.default.attributesOfItem(atPath: receiptURL.path)[.type] as? FileAttributeType == .typeRegular else {
-            throw TransferError.failed("Falta el recibo del resultado.")
+            throw TransferError.failed("The receipt of the result is missing.")
         }
         let receipt = try JSONDecoder().decode(TransferReceipt.self, from: Data(contentsOf: receiptURL))
         guard receipt.manifest.version == 2, receipt.manifest.duration.isFinite, receipt.manifest.duration >= 0,
               try receipt.manifest.id == receipt.jobID, try receipt.manifest.sha256 == receipt.manifestSHA256 else {
-            throw TransferError.failed("El inventario del resultado cambió.")
+            throw TransferError.failed("The inventory of the result changed.")
         }
         var paths = Set<String>()
         for file in receipt.manifest.files {
             try Task.checkCancellation()
             guard (file.path == "resultado.json" || resultPath(file.path)), paths.insert(file.path).inserted,
-                  file.bytes >= 0, validSHA(file.sha256) else { throw TransferError.failed("Inventario del resultado no válido.") }
+                  file.bytes >= 0, validSHA(file.sha256) else { throw TransferError.failed("Inventory of invalid result.") }
             let url = try resultURL(root: directory, path: file.path)
             guard try FileManager.default.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType == .typeRegular,
                   try size(url) == file.bytes, try digest(url) == file.sha256 else {
-                throw TransferError.failed("Un archivo del resultado no coincide con su SHA-256.")
+                throw TransferError.failed("A result file does not match your SHA-256.")
             }
         }
-        guard paths.contains("resultado.json") else { throw TransferError.failed("Falta el descriptor del resultado.") }
+        guard paths.contains("resultado.json") else { throw TransferError.failed("The result descriptor is missing.") }
         let descriptorURL = try resultURL(root: directory, path: "resultado.json")
         let data = try Data(contentsOf: descriptorURL)
         let descriptor = try JSONDecoder().decode(ResultDescriptor.self, from: data)
         try descriptor.validate()
         guard try resultEncoder().encode(descriptor) == data, descriptor.duration == receipt.manifest.duration else {
-            throw TransferError.failed("El descriptor no coincide con el inventario canónico.")
+            throw TransferError.failed("The descriptor does not match the canonical inventory.")
         }
         let derived = try resultSources(ResultSource(descriptor: descriptor, directory: directory))
         guard Set(derived.keys).union(["resultado.json"]) == paths else {
-            throw TransferError.failed("El inventario incluye archivos ajenos al modelo publicado.")
+            throw TransferError.failed("The inventory includes files other than the published model.")
         }
         // Reject extra files/links, including unlisted links inside otherwise valid package directories.
-        guard let enumerator = FileManager.default.enumerator(atPath: directory.path) else { throw TransferError.failed("No se pudo revisar el resultado.") }
+        guard let enumerator = FileManager.default.enumerator(atPath: directory.path) else { throw TransferError.failed("The result could not be reviewed.") }
         while let path = enumerator.nextObject() as? String {
             let url = try resultURL(root: directory, path: path)
             let type = try FileManager.default.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType
             guard type == .typeDirectory || (type == .typeRegular && (paths.contains(path) || path == ".result-transfer.json")) else {
-                throw TransferError.failed("El resultado contiene archivos que no figuran en el inventario.")
+                throw TransferError.failed("The result contains files that are not listed in the inventory.")
             }
         }
         return DownloadedResult(descriptor: descriptor, directory: directory, manifestSHA256: receipt.manifestSHA256)
@@ -1256,7 +1256,7 @@ extension HybridTransfer {
     static func verifyDownloadedResult(_ result: DownloadedResult) throws {
         let verified = try loadDownloadedResult(from: result.directory)
         guard verified.descriptor == result.descriptor, verified.manifestSHA256 == result.manifestSHA256 else {
-            throw TransferError.failed("La identidad del resultado cambió antes de importarlo.")
+            throw TransferError.failed("The identity of the result changed before importing it.")
         }
     }
 
@@ -1272,24 +1272,24 @@ extension HybridTransfer {
         let files = try sources.keys.sorted().map { path in FileDescriptor(path: path, bytes: try size(sources[path]!), sha256: try digest(sources[path]!)) }
         let manifest = Manifest(duration: source.descriptor.duration, files: files)
         let id = try manifest.id, sha = try manifest.sha256
-        if let expectedManifestSHA256, expectedManifestSHA256 != sha { throw TransferError.failed("El resultado publicado cambió respecto de la descarga solicitada.") }
+        if let expectedManifestSHA256, expectedManifestSHA256 != sha { throw TransferError.failed("The published result changed from the requested download.") }
         try await cipher.send(encoder.encode(Header(kind: "result-manifest", jobID: id, duration: manifest.duration, version: 2, manifestSHA256: sha)))
         for file in files { try await cipher.send(encoder.encode(Header(kind: "manifest-file", path: file.path, bytes: file.bytes, sha256: file.sha256))) }
         try await cipher.send(encoder.encode(Header(kind: "manifest-done")))
         let ready = try decoder.decode(Header.self, from: await cipher.receive())
-        guard ready.jobID == id, ready.manifestSHA256 == sha else { throw TransferError.failed("El cliente confirmó otro resultado.") }
+        guard ready.jobID == id, ready.manifestSHA256 == sha else { throw TransferError.failed("The client confirmed another result.") }
         if ready.kind == "committed" { return }
-        guard ready.kind == "ready" else { throw TransferError.failed("El cliente no aceptó el resultado.") }
+        guard ready.kind == "ready" else { throw TransferError.failed("The client did not accept the result.") }
         for file in files {
             try Task.checkCancellation()
             let url = sources[file.path]!
             if file.path != "resultado.json" { _ = try resultURL(root: source.directory, path: file.path) }
-            guard try size(url) == file.bytes else { throw TransferError.failed("El resultado cambió durante la descarga.") }
+            guard try size(url) == file.bytes else { throw TransferError.failed("The result changed during the download.") }
             try await cipher.send(encoder.encode(Header(kind: "file", path: file.path, bytes: file.bytes, sha256: file.sha256)))
             let request = try decoder.decode(Header.self, from: await cipher.receive())
             guard request.kind == "resume-file", request.path == file.path, let offset = request.bytes,
                   offset >= 0, offset <= file.bytes, let prefix = request.sha256, validSHA(prefix) else {
-                throw TransferError.failed("El punto de reanudación del resultado no es válido.")
+                throw TransferError.failed("The resumption point of the result is invalid.")
             }
             let localPrefix = try digest(url, prefixBytes: offset)
             let resumed = localPrefix == prefix ? offset : 0
@@ -1301,18 +1301,18 @@ extension HybridTransfer {
                 while sent < file.bytes {
                     try Task.checkCancellation()
                     guard let data = try autoreleasepool(invoking: { try handle.read(upToCount: Int(min(Int64(chunkBytes), file.bytes - sent))) }), !data.isEmpty else {
-                        throw TransferError.failed("El resultado cambió durante la descarga.")
+                        throw TransferError.failed("The result changed during the download.")
                     }
                     try await cipher.send(data); sent += Int64(data.count)
                 }
                 try handle.close()
             } catch { try? handle.close(); throw error }
             let verified = try decoder.decode(Header.self, from: await cipher.receive())
-            guard verified.kind == "file-verified", verified.path == file.path else { throw TransferError.failed("El cliente no verificó un archivo del resultado.") }
+            guard verified.kind == "file-verified", verified.path == file.path else { throw TransferError.failed("The client did not verify a result file.") }
         }
         try await cipher.send(encoder.encode(Header(kind: "done")))
         let committed = try decoder.decode(Header.self, from: await cipher.receive())
-        guard committed.kind == "committed", committed.jobID == id, committed.manifestSHA256 == sha else { throw TransferError.failed("El cliente no confirmó el resultado.") }
+        guard committed.kind == "committed", committed.jobID == id, committed.manifestSHA256 == sha else { throw TransferError.failed("The client did not confirm the result.") }
     }
 
     private static func downloadResultStream(jobID: UUID, channel: Channel, key: SymmetricKey, directory: URL,
@@ -1321,16 +1321,16 @@ extension HybridTransfer {
         try await withTaskCancellationHandler(operation: {
             defer { channel.cancel() }
             try Task.checkCancellation()
-            if let expectedManifestSHA256, !validSHA(expectedManifestSHA256) { throw TransferError.failed("Identidad del resultado no válida.") }
+            if let expectedManifestSHA256, !validSHA(expectedManifestSHA256) { throw TransferError.failed("Identity of invalid result.") }
             let cipher = try await clientCipher(channel: channel, key: key)
             let encoder = resultEncoder(), decoder = JSONDecoder(), fm = FileManager.default
             try await cipher.send(encoder.encode(Header(kind: "result-query", jobID: jobID, version: 2, manifestSHA256: expectedManifestSHA256)))
             let first = try decoder.decode(Header.self, from: await cipher.receive())
-            if first.kind == "result-error" { throw TransferError.failed(first.message ?? "El resultado todavía no está disponible.") }
+            if first.kind == "result-error" { throw TransferError.failed(first.message ?? "The result is not yet available.") }
             guard first.kind == "result-manifest", first.version == 2, let id = first.jobID,
                   let duration = first.duration, duration.isFinite, duration >= 0,
                   let sha = first.manifestSHA256, validSHA(sha), expectedManifestSHA256.map({ $0 == sha }) ?? true else {
-                throw TransferError.failed("El inventario del resultado no es válido.")
+                throw TransferError.failed("The inventory of the result is invalid.")
             }
             var files: [FileDescriptor] = [], paths = Set<String>()
             while true {
@@ -1339,13 +1339,13 @@ extension HybridTransfer {
                 guard header.kind == "manifest-file", let path = header.path,
                       path == "resultado.json" || resultPath(path), paths.insert(path).inserted,
                       let bytes = header.bytes, bytes >= 0, let hash = header.sha256, validSHA(hash) else {
-                    throw TransferError.failed("Una ruta del resultado no es válida.")
+                    throw TransferError.failed("A path of the result is invalid.")
                 }
                 files.append(FileDescriptor(path: path, bytes: bytes, sha256: hash))
             }
             let manifest = Manifest(duration: duration, files: files.sorted { $0.path < $1.path })
             guard paths.contains("resultado.json"), try manifest.id == id, try manifest.sha256 == sha else {
-                throw TransferError.failed("La identidad SHA-256 del resultado no coincide.")
+                throw TransferError.failed("The SHA-256 identity of the result does not match.")
             }
             try fm.createDirectory(at: directory, withIntermediateDirectories: true)
             let lease = try ReceivingLease.acquire(directory: directory, id: id)
@@ -1355,7 +1355,7 @@ extension HybridTransfer {
             var stats = TransferMetrics()
             if fm.fileExists(atPath: final.path) {
                 let result = try loadDownloadedResult(from: final)
-                guard result.descriptor.jobID == jobID, result.manifestSHA256 == sha else { throw TransferError.failed("Existe otro resultado con esta identidad.") }
+                guard result.descriptor.jobID == jobID, result.manifestSHA256 == sha else { throw TransferError.failed("There is another result with this identity.") }
                 stats.alreadyCommitted = true; stats.resumedPayloadBytes = files.reduce(0) { $0 + $1.bytes }
                 metrics(stats); progress(1)
                 try? await cipher.send(encoder.encode(committed))
@@ -1366,9 +1366,9 @@ extension HybridTransfer {
             let receipt = TransferReceipt(jobID: id, manifestSHA256: sha, manifest: manifest)
             let metadata = try resultURL(root: staging, path: ".result-transfer.json")
             if fm.fileExists(atPath: metadata.path) {
-                guard try decoder.decode(TransferReceipt.self, from: Data(contentsOf: metadata)) == receipt else { throw TransferError.failed("El inventario del parcial cambió; se conservó sin modificar.") }
+                guard try decoder.decode(TransferReceipt.self, from: Data(contentsOf: metadata)) == receipt else { throw TransferError.failed("The partial inventory changed; it was retained unchanged.") }
             } else {
-                guard try fm.contentsOfDirectory(atPath: staging.path).isEmpty else { throw TransferError.failed("El parcial no tiene un inventario verificable.") }
+                guard try fm.contentsOfDirectory(atPath: staging.path).isEmpty else { throw TransferError.failed("The partial does not have a verifiable inventory.") }
                 try encoder.encode(receipt).write(to: metadata, options: .atomic)
             }
             try await cipher.send(encoder.encode(Header(kind: "ready", jobID: id, manifestSHA256: sha)))
@@ -1377,22 +1377,22 @@ extension HybridTransfer {
             for file in manifest.files {
                 let header = try decoder.decode(Header.self, from: await cipher.receive())
                 guard header.kind == "file", header.path == file.path, header.bytes == file.bytes, header.sha256 == file.sha256 else {
-                    throw TransferError.failed("Un archivo no coincide con el inventario del resultado.")
+                    throw TransferError.failed("A file does not match the inventory of the result.")
                 }
                 let url = try resultURL(root: staging, path: file.path)
                 try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 var offset: Int64 = 0, hash = SHA256()
                 if fm.fileExists(atPath: url.path) {
-                    guard try fm.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType == .typeRegular else { throw TransferError.failed("El parcial del resultado no es un archivo.") }
+                    guard try fm.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType == .typeRegular else { throw TransferError.failed("The partial result is not a file.") }
                     offset = try size(url)
                     if offset <= file.bytes, let prefix = try prefixHash(url, bytes: offset) {
                         hash = prefix
                         if offset == file.bytes, hex(hash.finalize()) != file.sha256 { offset = 0; hash = SHA256() }
                     } else { offset = 0 }
-                } else if !fm.createFile(atPath: url.path, contents: nil) { throw TransferError.failed("No se pudo crear el resultado parcial.") }
+                } else if !fm.createFile(atPath: url.path, contents: nil) { throw TransferError.failed("Could not create partial result.") }
                 try await cipher.send(encoder.encode(Header(kind: "resume-file", path: file.path, bytes: offset, sha256: hex(hash.finalize()))))
                 let decision = try decoder.decode(Header.self, from: await cipher.receive())
-                guard decision.path == file.path, decision.kind == "append-file" || decision.kind == "restart-file" else { throw TransferError.failed("Respuesta de reanudación del resultado no válida.") }
+                guard decision.path == file.path, decision.kind == "append-file" || decision.kind == "restart-file" else { throw TransferError.failed("Resumption response of invalid result.") }
                 if decision.kind == "restart-file" { offset = 0; hash = SHA256() }
                 stats.resumedPayloadBytes += offset; accounted += Double(offset)
                 metrics(stats); progress(total > 0 ? accounted / total : 1)
@@ -1403,20 +1403,20 @@ extension HybridTransfer {
                     while received < file.bytes {
                         try Task.checkCancellation()
                         let data = try await cipher.receive()
-                        guard !data.isEmpty, Int64(data.count) <= file.bytes - received else { throw TransferError.failed("Tamaño de archivo del resultado no válido.") }
+                        guard !data.isEmpty, Int64(data.count) <= file.bytes - received else { throw TransferError.failed("File size of invalid result.") }
                         try autoreleasepool { try handle.write(contentsOf: data); hash.update(data: data) }
                         received += Int64(data.count); stats.transmittedPayloadBytes += Int64(data.count); accounted += Double(data.count)
                         metrics(stats); progress(total > 0 ? accounted / total : 1)
                     }
                     try handle.synchronize(); try handle.close()
-                    guard hex(hash.finalize()) == file.sha256 else { throw TransferError.failed("SHA-256 del resultado incorrecto; se conserva el parcial.") }
+                    guard hex(hash.finalize()) == file.sha256 else { throw TransferError.failed("SHA-256 of the incorrect result; the partial is retained.") }
                 } catch { try? handle.close(); throw error }
                 try await cipher.send(encoder.encode(Header(kind: "file-verified", path: file.path)))
             }
             let done = try decoder.decode(Header.self, from: await cipher.receive())
-            guard done.kind == "done" else { throw TransferError.failed("La descarga no terminó correctamente.") }
+            guard done.kind == "done" else { throw TransferError.failed("The download didn't finish properly.") }
             let candidate = try loadDownloadedResult(from: staging)
-            guard candidate.descriptor.jobID == jobID else { throw TransferError.failed("El modelo pertenece a otro trabajo.") }
+            guard candidate.descriptor.jobID == jobID else { throw TransferError.failed("The model belongs to another job.") }
             try Task.checkCancellation()
             try fm.moveItem(at: staging, to: final)
             let result = DownloadedResult(descriptor: candidate.descriptor, directory: final, manifestSHA256: sha)

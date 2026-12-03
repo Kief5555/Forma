@@ -55,7 +55,7 @@ final class GaussianSessionTests: XCTestCase {
         session.requestPause(.executionExpired)
         session.didPause()
         XCTAssertEqual(session.cause, .manual)
-        XCTAssertTrue(session.confirmedMessage(hasCheckpoint: true).contains("Pausa solicitada"))
+        XCTAssertTrue(session.confirmedMessage(hasCheckpoint: true).contains("Pause requested"))
     }
 
     func testExplicitPauseOverridesPreviousLifecyclePauseCause() {
@@ -72,8 +72,8 @@ final class GaussianSessionTests: XCTestCase {
         var session = GaussianSessionPauseState()
         session.requestPause(.manual); session.didPause()
         let message = session.confirmedMessage(hasCheckpoint: false)
-        XCTAssertTrue(message.contains("no completó un checkpoint nuevo"))
-        XCTAssertFalse(message.contains("Checkpoint guardado"))
+        XCTAssertTrue(message.contains("did not complete a new checkpoint"))
+        XCTAssertFalse(message.contains("Checkpoint saved"))
         XCTAssertEqual(session.stage, .paused)
     }
 

@@ -21,14 +21,16 @@ struct GaussianRecoverySession: Codable, Identifiable, Sendable, Equatable {
 
 /// Metadata and checkpoints live in Documents; sources remain owned by their original library scan.
 enum GaussianRecovery {
+    static let sessionsDidChange = Notification.Name("Forma.GaussianRecovery.sessionsDidChange")
+
     enum RecoveryError: LocalizedError {
         case invalidConfiguration, missingDataset, invalidWorkspace, invalidStep
         var errorDescription: String? {
             switch self {
-            case .invalidConfiguration: return "La sesión necesita iteraciones positivas y un factor de resolución finito igual o superior a 1."
-            case .missingDataset: return "No se encuentra el directorio de fotografías y cámaras calibradas."
-            case .invalidWorkspace: return "La carpeta de recuperación no corresponde a esta sesión."
-            case .invalidStep: return "El número de pasos guardados no puede ser negativo."
+            case .invalidConfiguration: return "The session needs positive iterations and a finite resolution factor equal to or greater than 1."
+            case .missingDataset: return "The directory of calibrated photographs and cameras is not found."
+            case .invalidWorkspace: return "The recovery folder does not correspond to this session."
+            case .invalidStep: return "The number of saved steps cannot be negative."
             }
         }
     }
@@ -100,7 +102,10 @@ enum GaussianRecovery {
         guard sameWorkspace(workspace, sessionsDirectory.appendingPathComponent(record.id.uuidString, isDirectory: true)) else {
             throw RecoveryError.invalidWorkspace
         }
-        if FileManager.default.fileExists(atPath: workspace.path) { try FileManager.default.removeItem(at: workspace) }
+        if FileManager.default.fileExists(atPath: workspace.path) {
+            try FileManager.default.removeItem(at: workspace)
+            NotificationCenter.default.post(name: sessionsDidChange, object: nil)
+        }
     }
 
     private static func sameWorkspace(_ lhs: URL, _ rhs: URL) -> Bool {
@@ -114,5 +119,6 @@ enum GaussianRecovery {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(session).write(to: workspace.appendingPathComponent("session.json"), options: .atomic)
+        NotificationCenter.default.post(name: sessionsDidChange, object: nil)
     }
 }

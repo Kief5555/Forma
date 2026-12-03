@@ -9,19 +9,19 @@ final class PhysicalCaptureTests: XCTestCase {
     @MainActor
     func testAuthorizedPhysicalLiDARRGBDFramePreservesNativeCalibrationAndDepth() async throws {
         #if targetEnvironment(simulator)
-        throw XCTSkip("Una prueba del sensor necesita un iPhone físico; el simulador no aporta datos RGB-D reales.")
+        throw XCTSkip("A sensor test requires a physical iPhone; the simulator does not provide real RGB-D data.")
         #else
         guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
-            throw XCTSkip("Cámara no autorizada previamente. La prueba no solicita permiso.")
+            throw XCTSkip("Camera not previously authorized. The test does not request permission.")
         }
         guard ARWorldTrackingConfiguration.isSupported,
               ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh),
               ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) else {
-            throw XCTSkip("Este dispositivo físico no admite la combinación LiDAR mesh y sceneDepth.")
+            throw XCTSkip("This physical device does not support the combination LiDAR Mesh and sceneDepth.")
         }
         let session = ARSession()
         let observer = PhysicalRGBDObserver()
-        let received = expectation(description: "Frame real con seguimiento normal y profundidad LiDAR")
+        let received = expectation(description: "Real frame with normal tracking and LiDAR depth")
         observer.onFinish = { received.fulfill() }
         session.delegate = observer
         session.delegateQueue = .main
@@ -37,7 +37,7 @@ final class PhysicalCaptureTests: XCTestCase {
         session.pause()
         session.delegate = nil
         if let error = observer.error { throw error }
-        let frame = try XCTUnwrap(observer.frame, "No llegó un frame RGB-D real válido en 20 segundos")
+        let frame = try XCTUnwrap(observer.frame, "No real RGB-D frame valid in 20 seconds")
         let recording = try RGBDRecording()
         let workspace = recording.directory.deletingLastPathComponent()
         do {
@@ -67,14 +67,14 @@ final class PhysicalCaptureTests: XCTestCase {
             let depths = stride(from: 0, to: depthBytes.count, by: 4).map { offset in
                 depthBytes.withUnsafeBytes { Float(bitPattern: UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: offset, as: UInt32.self))) }
             }
-            XCTAssertTrue(depths.contains { $0.isFinite && $0 > 0 }, "El sensor debe aportar al menos una profundidad física positiva")
+            XCTAssertTrue(depths.contains { $0.isFinite && $0 > 0 }, "The sensor must provide at least a positive physical depth")
             if let confidence = saved.confidenceFile {
                 let confidenceBytes = try Data(contentsOf: recording.directory.appendingPathComponent(confidence))
                 XCTAssertEqual(confidenceBytes.count, depthWidth * depthHeight)
                 XCTAssertTrue(confidenceBytes.allSatisfy { $0 <= 2 })
             }
             await recording.discard()
-            XCTAssertFalse(FileManager.default.fileExists(atPath: workspace.path), "La imagen real de prueba se elimina sin publicarla")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: workspace.path), "The actual test image is deleted without publication")
         } catch {
             await recording.discard()
             throw error

@@ -8,7 +8,7 @@ enum DesktopUSDZPreview {
     static func load(_ url: URL, mode: DesktopPreviewMode) throws -> SCNScene {
         guard let scene = SCNSceneSource(url: url)?.scene(options: [.convertToYUp: true], statusHandler: { _, _, _, abort in
             if Task.isCancelled { abort.pointee = true }
-        }) else { throw RGBDDatasetError.invalid("No se pudo abrir la reconstrucción USDZ.") }
+        }) else { throw RGBDDatasetError.invalid("The USDZ reconstruction could not be opened.") }
         var materials: [SCNMaterial] = [], seen = Set<ObjectIdentifier>()
         scene.rootNode.enumerateChildNodes { node, _ in
             node.camera = nil; node.light = nil
@@ -54,7 +54,7 @@ enum DesktopUSDZPreview {
                         kCGImageSourceThumbnailMaxPixelSize: max(1, Int(Double(max(width, height)) * scale)),
                         kCGImageSourceCreateThumbnailWithTransform: false,
                         kCGImageSourceShouldCacheImmediately: true
-                    ] as CFDictionary) else { throw RGBDDatasetError.invalid("No se pudo preparar una textura USDZ para el visor.") }
+                    ] as CFDictionary) else { throw RGBDDatasetError.invalid("Could not prepare a USDZ texture for the viewfinder.") }
                     // Keep explicit pixel dimensions. NSImage's CGImage-backed
                     // representation advertises a Retina 2x size, which can make
                     // the renderer's resource choice ambiguous. CGImage preserves
@@ -76,23 +76,23 @@ enum DesktopUSDZPreview {
             guard url.isFileURL,
                   let offset = query.first(where: { $0.name == "offset" })?.value.flatMap(UInt64.init),
                   let count = query.first(where: { $0.name == "size" })?.value.flatMap(Int.init), count > 0 else {
-                throw RGBDDatasetError.invalid("Referencia de textura USDZ no válida.")
+                throw RGBDDatasetError.invalid("Invalid USDZ texture reference.")
             }
             var base = components!; base.query = nil
-            guard let file = base.url else { throw RGBDDatasetError.invalid("Ruta USDZ no válida.") }
+            guard let file = base.url else { throw RGBDDatasetError.invalid("Invalid USDZ route.") }
             let handle = try FileHandle(forReadingFrom: file)
             defer { try? handle.close() }
             let size = try handle.seekToEnd()
-            guard offset <= size, UInt64(count) <= size - offset else { throw RGBDDatasetError.invalid("La textura excede el archivo USDZ.") }
+            guard offset <= size, UInt64(count) <= size - offset else { throw RGBDDatasetError.invalid("Texture exceeds USDZ file.") }
             try handle.seek(toOffset: offset)
             guard let data = try handle.read(upToCount: count), data.count == count,
                   let source = CGImageSourceCreateWithData(data as CFData, options) else {
-                throw RGBDDatasetError.invalid("No se pudo leer la textura incluida en USDZ.")
+                throw RGBDDatasetError.invalid("Could not read texture included in USDZ.")
             }
             return source
         }
         guard url.isFileURL, let source = CGImageSourceCreateWithURL(url as CFURL, options) else {
-            throw RGBDDatasetError.invalid("No se pudo leer una textura del modelo.")
+            throw RGBDDatasetError.invalid("Could not read a texture of the model.")
         }
         return source
     }

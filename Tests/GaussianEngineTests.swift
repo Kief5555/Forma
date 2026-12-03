@@ -11,12 +11,12 @@ final class GaussianEngineTests: XCTestCase {
     @MainActor
     func testSyntheticDenseMetalTrainingExportAndCheckpointResume() throws {
         #if targetEnvironment(simulator)
-        throw XCTSkip("Este test del entrenador se valida en iPhone físico; Metal del simulador no valida estos kernels.")
+        throw XCTSkip("This trainer test is validated on physical iPhone; simulator metal does not validate these kernels.")
         #else
         setenv("MSPLAT_MEM_LOG_EVERY", "5", 1)
-        guard #available(iOS 18, *) else { throw XCTSkip("El motor requiere iOS 18 o posterior.") }
-        _ = try XCTUnwrap(MTLCreateSystemDefaultDevice(), "El iPhone de prueba debe proporcionar una GPU Metal")
-        let metallib = try XCTUnwrap(Bundle.main.url(forResource: "msplat-ios", withExtension: "metallib"), "Falta el metallib de dispositivo en los recursos de Forma")
+        guard #available(iOS 18, *) else { throw XCTSkip("The engine requires iOS 18 or later.") }
+        _ = try XCTUnwrap(MTLCreateSystemDefaultDevice(), "The iPhone Test must provide a GPU Metal")
+        let metallib = try XCTUnwrap(Bundle.main.url(forResource: "msplat-ios", withExtension: "metallib"), "Missing device metallib in Forma resources")
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Forma-GaussianTest-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }

@@ -76,16 +76,16 @@ enum MeshContinuity {
         case unavailableMemory
         var errorDescription: String? {
             switch self {
-            case .invalidOptions: "Los umbrales físicos de continuidad no son válidos."
-            case .empty: "La malla no contiene superficies para analizar."
-            case .invalidCoordinate: "La malla contiene coordenadas no finitas; se conserva el original."
-            case .invalidIndex: "La malla contiene índices inválidos; se conserva el original."
-            case .degenerateFace(let face): "La cara \(face) es degenerada; no se ha descartado ni reparado el original."
-            case .coordinateRange: "Las coordenadas no permiten construir la búsqueda espacial con esta tolerancia."
-            case .sizeOverflow: "La malla excede el espacio de direcciones disponible."
+            case .invalidOptions: "Physical thresholds for continuity are not valid."
+            case .empty: "The mesh does not contain surfaces for analysis."
+            case .invalidCoordinate: "The mesh contains non-finite coordinates; the original is preserved."
+            case .invalidIndex: "The mesh contains invalid indexes; the original is preserved."
+            case .degenerateFace(let face): "The face \(face) is degenerate; the original has not been discarded or repaired."
+            case .coordinateRange: "Coordinates do not allow the spatial search to be built with this tolerance."
+            case .sizeOverflow: "The mesh exceeds the available address space."
             case .insufficientMemory(let estimate, let available):
-                "La continuidad requiere aproximadamente \(estimate) bytes adicionales y el sistema informa \(available) disponibles. El modelo original no se ha reducido."
-            case .unavailableMemory: "El sistema no pudo consultar la memoria disponible; se conserva el original."
+                "Continuity requires approximately \(estimate) additional bytes and the system reports \(available) available. The original model has not been reduced."
+            case .unavailableMemory: "The system could not consult the available memory; the original is preserved."
             }
         }
     }

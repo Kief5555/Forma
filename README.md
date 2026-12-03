@@ -10,13 +10,13 @@
 
 [![Release](https://img.shields.io/github/v/release/RobiiAragon/Forma?style=flat-square&color=ff5e2e)](https://github.com/RobiiAragon/Forma/releases/latest)
 [![Build](https://img.shields.io/github/actions/workflow/status/RobiiAragon/Forma/release.yml?style=flat-square&label=build)](https://github.com/RobiiAragon/Forma/actions)
-![iOS 18+](https://img.shields.io/badge/iOS%20%7C%20iPadOS-18%2B-black?style=flat-square&logo=apple)
+![iOS 27+](https://img.shields.io/badge/iOS%20%7C%20iPadOS-27%2B-black?style=flat-square&logo=apple)
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-black?style=flat-square&logo=apple)
 ![Swift](https://img.shields.io/badge/Swift-5-F05138?style=flat-square&logo=swift&logoColor=white)
 ![Metal](https://img.shields.io/badge/GPU-Metal-8A8A8A?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f?style=flat-square)](LICENSE)
 
-[**Download**](https://github.com/RobiiAragon/Forma/releases/latest) · [Features](#features) · [Workflow](#workflow) · [Build](#build-from-source) · [Español](README.es.md)
+[**Download**](https://github.com/RobiiAragon/Forma/releases/latest) · [Features](#features) · [Workflow](#workflow) · [Build](#build-from-source)
 
 <img src="docs/images/iphone-home.png" width="360" alt="Forma home screen on iPhone" />
 
@@ -38,9 +38,6 @@ Forma turns your surroundings into 3D assets you can keep. It brings LiDAR space
 | 🧠 **Local AI texture restoration** | Optional Core ML (Real‑ESRGAN) texture enhancement, on device. |
 | 📦 **Export** | OBJ, PLY, STL or USDZ depending on the capture type. Originals are never overwritten — reprocessed results are saved as separate copies. |
 | ⏸️ **Built for long jobs** | Pause, resume and automatic checkpoints; progress in a Live Activity / Dynamic Island. |
-
-> [!NOTE]
-> The interface is currently in **Spanish**. English localization is on the roadmap.
 
 ## Workflow
 
@@ -77,11 +74,11 @@ Apple doesn't allow installing iOS apps from GitHub directly, so there are two o
 - **Sideload** the unsigned **`Forma-<version>-iOS-unsigned.ipa`** from the release with a tool such as AltStore or Sideloadly (it re‑signs the app with your Apple ID).
 - **Build from source** with Xcode and your own (free) Apple developer account — see below.
 
-Device requirements: iOS/iPadOS 18+. Spaces and room capture need **LiDAR**; Objects needs Object Capture support. The in‑app **Device** screen tells you what your hardware supports.
+Device requirements: iOS/iPadOS 27+. Spaces and room capture need **LiDAR**; Objects needs Object Capture support. The in‑app **Device** screen tells you what your hardware supports.
 
 ## Build from source
 
-**Requirements:** Xcode 16+ (developed with Xcode 27), CMake 3.21+, Ninja and Python 3.
+**Requirements:** Xcode 27 or later with the Metal Toolchain installed, CMake 3.21+, Ninja and Python 3.
 
 ```sh
 git clone https://github.com/RobiiAragon/Forma.git

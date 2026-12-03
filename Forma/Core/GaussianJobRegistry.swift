@@ -30,15 +30,16 @@ final class GaussianJobRegistry {
     func recoverRunningJobs() async {
         guard !recovered else { return }
         recovered = true
-        let sessions = await Task.detached(priority: .utility) { GaussianRecovery.sessions(requireCheckpoint: false) }.value
-        let running = sessions.compactMap { session -> (GaussianRecoverySession, GaussianRunIntention)? in
-            guard let intention = try? GaussianRunIntention.load(from: session.workspaceURL),
-                  intention.shouldRecover(sessionState: session.state) else { return nil }
-            return (session, intention)
-        }.sorted {
-            if $0.1.updatedAt != $1.1.updatedAt { return $0.1.updatedAt < $1.1.updatedAt }
-            return $0.0.id.uuidString < $1.0.id.uuidString
-        }
+        let running = await Task.detached(priority: .utility) {
+            GaussianRecovery.sessions(requireCheckpoint: false).compactMap { session -> (GaussianRecoverySession, GaussianRunIntention)? in
+                guard let intention = try? GaussianRunIntention.load(from: session.workspaceURL),
+                      intention.shouldRecover(sessionState: session.state) else { return nil }
+                return (session, intention)
+            }.sorted {
+                if $0.1.updatedAt != $1.1.updatedAt { return $0.1.updatedAt < $1.1.updatedAt }
+                return $0.0.id.uuidString < $1.0.id.uuidString
+            }
+        }.value
         for (session, _) in running {
             let worker = trainer(session: session)
             worker.continueAfterSystemInterruption()

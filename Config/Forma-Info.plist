@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Forma conecta tu iPhone con tu Mac para enviar las fuentes del escaneo y procesarlas en tu propia computadora.</string>
+    <string>Forma uses your local network to send scan photos, depth maps, and meshes to your Mac for processing.</string>
     <key>NSBonjourServices</key>
     <array><string>_forma-rgbd._tcp</string></array>
     <key>UIFileSharingEnabled</key>

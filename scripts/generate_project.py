@@ -17,7 +17,7 @@ native_library='A00000000000000000000006'
 native_buildfile='A00000000000000000000007'
 native_verify='A00000000000000000000008'
 add(native_verify, 'PBXShellScriptBuildPhase', 'buildActionMask = 2147483647; files = (); inputPaths = (); outputPaths = (); alwaysOutOfDate = 1; name = "Verify native Metal artifacts"; shellPath = /bin/sh; shellScript = "python3 \\"$SRCROOT/scripts/verify_msplat_bundle.py\\""; runOnlyForDeploymentPostprocessing = 0;')
-add(native_group,'PBXGroup',f'children = ({native_library}); name = "Motor Gaussian local"; sourceTree = "<group>";')
+add(native_group,'PBXGroup',f'children = ({native_library}); name = "Local Gaussian Engine"; sourceTree = "<group>";')
 add(native_library,'PBXFileReference','lastKnownFileType = wrapper.xcframework; path = Vendor/Msplat/Build/MsplatCore.xcframework; sourceTree = "<group>";')
 add(native_buildfile,'PBXBuildFile',f'fileRef = {native_library};')
 widget_target='E10000000000000000000001'
@@ -38,7 +38,7 @@ activity_group='E10000000000000000000015'
 add(activity_ref,'PBXFileReference','lastKnownFileType = sourcecode.swift; path = Shared/ProcessingActivityAttributes.swift; sourceTree = SOURCE_ROOT;')
 add(activity_app_build,'PBXBuildFile',f'fileRef = {activity_ref};')
 add(activity_widget_build,'PBXBuildFile',f'fileRef = {activity_ref};')
-add(activity_group,'PBXGroup',f'children = ({activity_ref}); name = "Actividad compartida"; sourceTree = "<group>";')
+add(activity_group,'PBXGroup',f'children = ({activity_ref}); name = "Shared Activity"; sourceTree = "<group>";')
 add(widget_embed_file,'PBXBuildFile',f'fileRef = {widget_product}; settings = {{ ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy); }};')
 add(widget_embed,'PBXCopyFilesBuildPhase',f'buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = ({widget_embed_file}); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0;')
 add(widget_proxy,'PBXContainerItemProxy',f'containerPortal = {project}; proxyType = 1; remoteGlobalIDString = {widget_target}; remoteInfo = FormaLiveActivity;')
@@ -69,7 +69,7 @@ for n, name, folder, kind in [(1,'Forma','Forma','application'), (2,'FormaTests'
         settings={
             'PRODUCT_BUNDLE_IDENTIFIER':f'com.robii.forma{("."+name) if n!=1 else ""}',
             'PRODUCT_NAME':'"$(TARGET_NAME)"', 'GENERATE_INFOPLIST_FILE':'YES',
-            'SWIFT_VERSION':'5.0','IPHONEOS_DEPLOYMENT_TARGET':'18.0','TARGETED_DEVICE_FAMILY':'"1,2"',
+            'SWIFT_VERSION':'5.0','IPHONEOS_DEPLOYMENT_TARGET':'27.0','TARGETED_DEVICE_FAMILY':'"1,2"',
             'CODE_SIGN_STYLE':'Automatic','CURRENT_PROJECT_VERSION':'22','MARKETING_VERSION':'0.9.5',
             'ARCHS':'arm64',
             'SWIFT_EMIT_LOC_STRINGS':'YES', 'SUPPORTED_PLATFORMS':'"iphoneos iphonesimulator"',
@@ -82,7 +82,7 @@ for n, name, folder, kind in [(1,'Forma','Forma','application'), (2,'FormaTests'
                 'CODE_SIGN_ENTITLEMENTS':'Config/Forma.entitlements',
                 'OTHER_LDFLAGS':'("$(inherited)", "-lc++", "-lz", "-framework", Metal, "-framework", MetalKit, "-framework", MetalPerformanceShaders, "-framework", ImageIO, "-framework", CoreGraphics, "-framework", Accelerate)',
                 'ASSETCATALOG_COMPILER_APPICON_NAME':'AppIcon',
-                'INFOPLIST_KEY_NSCameraUsageDescription':'"Forma utiliza la cámara y el LiDAR para crear tus modelos 3D en este dispositivo."',
+                'INFOPLIST_KEY_NSCameraUsageDescription':'"Forma uses the camera and LiDAR to create 3D models on this device."',
                 'INFOPLIST_KEY_UIApplicationSceneManifest_Generation':'YES',
                 'INFOPLIST_KEY_UILaunchScreen_Generation':'YES',
                 'INFOPLIST_KEY_UIFileSharingEnabled':'YES',
@@ -106,7 +106,7 @@ for index,conf in enumerate(['Debug','Release']):
     ck=f'E2{index:022d}';widget_config_ids.append(ck)
     settings={'PRODUCT_BUNDLE_IDENTIFIER':'com.robii.forma.LiveActivity','PRODUCT_NAME':'FormaLiveActivity',
               'GENERATE_INFOPLIST_FILE':'YES','INFOPLIST_FILE':'Config/FormaLiveActivity-Info.plist',
-              'SWIFT_VERSION':'5.0','IPHONEOS_DEPLOYMENT_TARGET':'18.0','TARGETED_DEVICE_FAMILY':'"1,2"',
+              'SWIFT_VERSION':'5.0','IPHONEOS_DEPLOYMENT_TARGET':'27.0','TARGETED_DEVICE_FAMILY':'"1,2"',
               'CODE_SIGN_STYLE':'Automatic','CURRENT_PROJECT_VERSION':'22','MARKETING_VERSION':'0.9.5',
               'ARCHS':'arm64','SUPPORTED_PLATFORMS':'"iphoneos iphonesimulator"',
               'APPLICATION_EXTENSION_API_ONLY':'YES','SKIP_INSTALL':'YES',
@@ -137,7 +137,7 @@ for index,name in enumerate(shared_names):
     source_path = f'Forma/Presentation/Components/{name}.swift' if name == 'LiDARQualityControls' else f'Forma/Core/{name}.swift'
     add(ref,'PBXFileReference',f'lastKnownFileType = sourcecode.swift; path = {source_path}; sourceTree = SOURCE_ROOT;')
     add(build,'PBXBuildFile',f'fileRef = {ref};')
-add(shared_group,'PBXGroup',f'children = ({", ".join(shared_refs)}); name = "Módulos compartidos"; sourceTree = "<group>";')
+add(shared_group,'PBXGroup',f'children = ({", ".join(shared_refs)}); name = "Shared Modules"; sourceTree = "<group>";')
 add(mac_group,'PBXFileSystemSynchronizedRootGroup','path = Mac; sourceTree = "<group>";')
 add(mac_product,'PBXFileReference','explicitFileType = wrapper.application; includeInIndex = 0; path = FormaDesktop.app; sourceTree = BUILT_PRODUCTS_DIR;')
 mac_render_ref='D60000000000000000000001'
@@ -184,7 +184,7 @@ targets.append(mac_target)
 targets.append(widget_target)
 add(main,'PBXGroup',f'children = (B10000000000000000000002, B20000000000000000000002, B30000000000000000000002, {mac_group}, {shared_group}, {widget_group}, {activity_group}, {native_group}, {products}); sourceTree = "<group>";')
 add(products,'PBXGroup',f'children = (B10000000000000000000003, B20000000000000000000003, B30000000000000000000003, {mac_product}, {widget_product}); name = Products; sourceTree = "<group>";')
-add(project,'PBXProject',f'attributes = {{ BuildIndependentTargetsInParallel = YES; LastSwiftUpdateCheck = 2700; LastUpgradeCheck = 2700; }}; buildConfigurationList = {project_configs}; compatibilityVersion = "Xcode 16.0"; developmentRegion = es; hasScannedForEncodings = 0; knownRegions = (es, en, Base); mainGroup = {main}; preferredProjectObjectVersion = 77; productRefGroup = {products}; projectDirPath = ""; projectRoot = ""; targets = ({", ".join(targets)});')
+add(project,'PBXProject',f'attributes = {{ BuildIndependentTargetsInParallel = YES; LastSwiftUpdateCheck = 2700; LastUpgradeCheck = 2700; }}; buildConfigurationList = {project_configs}; compatibilityVersion = "Xcode 16.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = {main}; preferredProjectObjectVersion = 77; productRefGroup = {products}; projectDirPath = ""; projectRoot = ""; targets = ({", ".join(targets)});')
 for i, conf in enumerate(['Debug','Release']):
     ck=f'C{i+1:023d}'
     testability = 'YES' if i == 0 else 'NO'

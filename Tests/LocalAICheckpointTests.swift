@@ -21,8 +21,8 @@ final class LocalAICheckpointTests: XCTestCase {
         let events = CheckpointEvents()
         let resumed = try LocalAITextureEnhancer.run(package: fixture.source, output: fixture.output,
             modelURL: model, strength: 0.5, cpuOnly: true, checkpointDirectory: fixture.cache) { label, _ in events.append(label) }
-        XCTAssertTrue(events.values.contains { $0.hasPrefix("Continuando desde 1 ") })
-        XCTAssertFalse(events.values.contains { $0.hasPrefix("IA local: first.png") }, "Completed atlas must not be inferred again")
+        XCTAssertTrue(events.values.contains { $0.hasPrefix("Continuing from 1 ") })
+        XCTAssertFalse(events.values.contains { $0.hasPrefix("Local AI: first.png") }, "Completed atlas must not be inferred again")
         XCTAssertEqual(resumed.processedTextureCount, 2)
         XCTAssertEqual(resumed.inferenceTileCount, 2, "One committed prediction plus one resumed prediction")
         XCTAssertEqual(try IntegrityManifest.digest(fixture.output.appendingPathComponent("first.png")), completedHash)
@@ -48,7 +48,7 @@ final class LocalAICheckpointTests: XCTestCase {
         let cache = try hashes(f.cache)
         XCTAssertThrowsError(try LocalAITextureEnhancer.run(package: f.source, output: f.output,
             modelURL: model, strength: 0.7, cpuOnly: true, checkpointDirectory: f.cache)) { error in
-            XCTAssertTrue(error.localizedDescription.contains("Reiniciar"))
+            XCTAssertTrue(error.localizedDescription.contains("Reset"))
         }
         XCTAssertEqual(try hashes(f.cache), cache)
         XCTAssertFalse(FileManager.default.fileExists(atPath: f.output.path))
@@ -221,7 +221,7 @@ final class LocalAICheckpointTests: XCTestCase {
         XCTAssertThrowsError(try LocalAITextureEnhancer.run(package: f.source, output: f.output,
             modelURL: model, strength: 0.5, control: control, cpuOnly: true, checkpointDirectory: f.cache) { label, p in
             events.append("\(p): \(label)")
-            if label.hasSuffix("avance guardado") && p == 0.5 { control.cancel() }
+            if label.hasSuffix("progress saved") && p == 0.5 { control.cancel() }
         }) { error in
             let native = error as NSError
             XCTAssertTrue(error is CancellationError,

@@ -33,13 +33,13 @@ enum DesktopLocalAIRecovery {
         try requireDirectory(work)
         let metadata = work.appendingPathComponent(metadataName)
         guard FileManager.default.fileExists(atPath: metadata.path) else {
-            throw invalid("Hay una carpeta IA sin índice válido. Se conserva para revisión: " + work.lastPathComponent)
+            throw invalid("There is an AI folder with no valid index. It is preserved for revision: " + work.lastPathComponent)
         }
         try requireFile(metadata)
         let job = try JSONDecoder().decode(Job.self, from: Data(contentsOf: metadata))
         guard job.schema == 1, job.sourceID == sourceID, job.strength.isFinite,
               (0...1).contains(job.strength), job.progress.isFinite, (0...1).contains(job.progress) else {
-            throw invalid("El índice del trabajo IA no corresponde a esta captura o configuración.")
+            throw invalid("The AI work index does not correspond to this capture or configuration.")
         }
         return job
     }
@@ -76,7 +76,7 @@ enum DesktopLocalAIRecovery {
         if FileManager.default.fileExists(atPath: url.path) {
             try requireFile(url)
             guard try JSONDecoder().decode(Inputs.self, from: Data(contentsOf: url)) == actual else {
-                throw invalid("Cambiaron las fuentes o los pesos del trabajo IA. Se conserva el avance; no se mezclará con otra configuración.")
+                throw invalid("They changed the sources or weights of the work AI. The advance is preserved; it will not be mixed with another configuration.")
             }
         } else {
             try JSONEncoder().encode(actual).write(to: url, options: .atomic)
@@ -86,7 +86,7 @@ enum DesktopLocalAIRecovery {
     static func commitResult(work: URL, package: URL) throws {
         let records = try files(in: package)
         guard records.contains(where: { ["modelo.obj", "modelo.usdz"].contains($0.name) }), records.contains(where: { $0.name == "ia-local.json" }) else {
-            throw invalid("Falta el modelo o el informe del resultado IA.")
+            throw invalid("The model or report of the result AI is missing.")
         }
         try JSONEncoder().encode(records).write(to: work.appendingPathComponent("result-integrity.json"), options: .atomic)
     }
@@ -105,7 +105,7 @@ enum DesktopLocalAIRecovery {
         try requireFile(manifest)
         let expected = try JSONDecoder().decode([File].self, from: Data(contentsOf: manifest))
         guard !expected.isEmpty, try files(in: package) == expected else {
-            throw invalid("La copia IA pendiente no pasa su verificación de integridad. Se conserva sin publicar.")
+            throw invalid("The pending AI copy does not pass its integrity check. It is kept unpublished.")
         }
         return try LocalAIModelRestoration.restoredReport(package: package, sourceModel: sourceModel)
     }
@@ -132,18 +132,18 @@ enum DesktopLocalAIRecovery {
         try requireDirectory(directory)
         let root = directory.resolvingSymlinksInPath().standardizedFileURL.path + "/"
         guard let enumerator = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]) else {
-            throw invalid("No se pudo enumerar el paquete IA.")
+            throw invalid("Couldn’t list the files in the AI package.")
         }
         var result: [File] = []
         for case let url as URL in enumerator {
             try ProcessingControl.checkpoint()
             let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-            guard values.isSymbolicLink != true else { throw invalid("El paquete IA contiene un enlace simbólico.") }
+            guard values.isSymbolicLink != true else { throw invalid("The AI package contains a symbolic link.") }
             guard values.isRegularFile == true else { continue }
             let path = url.resolvingSymlinksInPath().standardizedFileURL.path
-            guard path.hasPrefix(root) else { throw invalid("Un archivo IA está fuera de su paquete.") }
+            guard path.hasPrefix(root) else { throw invalid("An AI file is outside your package.") }
             let name = String(path.dropFirst(root.count))
-            guard ScanStore.safeRelativePath(name) else { throw invalid("Ruta IA no válida.") }
+            guard ScanStore.safeRelativePath(name) else { throw invalid("Invalid AI route.") }
             result.append(.init(name: name, bytes: try HybridTransfer.size(url), sha256: try IntegrityManifest.digest(url)))
         }
         return result.sorted { $0.name < $1.name }
@@ -151,11 +151,11 @@ enum DesktopLocalAIRecovery {
 
     private static func requireDirectory(_ url: URL) throws {
         let values = try url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-        guard values.isDirectory == true, values.isSymbolicLink != true else { throw invalid("La carpeta IA no es un directorio propio válido.") }
+        guard values.isDirectory == true, values.isSymbolicLink != true else { throw invalid("The AI folder is not a valid directory of its own.") }
     }
     private static func requireFile(_ url: URL) throws {
         let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-        guard values.isRegularFile == true, values.isSymbolicLink != true else { throw invalid("El índice IA no es un archivo regular.") }
+        guard values.isRegularFile == true, values.isSymbolicLink != true else { throw invalid("The AI index is not a regular file.") }
     }
     private static func invalid(_ text: String) -> Error { RGBDDatasetError.invalid(text) }
 }

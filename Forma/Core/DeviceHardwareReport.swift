@@ -75,16 +75,16 @@ struct DeviceHardwareReport: Codable, Equatable, Sendable {
             let lens: String
             switch deviceType {
             case AVCaptureDevice.DeviceType.builtInWideAngleCamera.rawValue: lens = "Principal"
-            case AVCaptureDevice.DeviceType.builtInUltraWideCamera.rawValue: lens = "Ultra gran angular"
+            case AVCaptureDevice.DeviceType.builtInUltraWideCamera.rawValue: lens = "Ultra Wide"
             case AVCaptureDevice.DeviceType.builtInTelephotoCamera.rawValue: lens = "Teleobjetivo"
             case AVCaptureDevice.DeviceType.builtInTrueDepthCamera.rawValue: lens = "TrueDepth"
             case AVCaptureDevice.DeviceType.builtInLiDARDepthCamera.rawValue: lens = "LiDAR + RGB"
-            case AVCaptureDevice.DeviceType.builtInDualCamera.rawValue: lens = "Cámara dual"
-            case AVCaptureDevice.DeviceType.builtInDualWideCamera.rawValue: lens = "Cámara dual angular"
-            case AVCaptureDevice.DeviceType.builtInTripleCamera.rawValue: lens = "Cámara triple"
-            default: lens = "Cámara"
+            case AVCaptureDevice.DeviceType.builtInDualCamera.rawValue: lens = "Dual camera"
+            case AVCaptureDevice.DeviceType.builtInDualWideCamera.rawValue: lens = "Dual-angle camera"
+            case AVCaptureDevice.DeviceType.builtInTripleCamera.rawValue: lens = "Triple camera"
+            default: lens = "Camera"
             }
-            return lens + (position == "front" ? " · frontal" : position == "back" ? " · trasera" : "")
+            return lens + (position == "front" ? " · front" : position == "back" ? " · rear" : "")
         }
     }
     struct ARVideoFormat: Codable, Equatable, Sendable, Identifiable {

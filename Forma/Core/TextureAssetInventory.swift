@@ -15,7 +15,7 @@ struct TextureAssetInventory {
     let assets: [Asset]
 
     static func load(modelURL: URL) throws -> TextureAssetInventory {
-        guard modelURL.pathExtension.lowercased() == "obj" else { throw invalid("La mejora local de atlas necesita un OBJ con map_Kd.") }
+        guard modelURL.pathExtension.lowercased() == "obj" else { throw invalid("Local atlas enhancement requires an OBJ with map_Kd.") }
         return try load(modelURL: modelURL, libraries: libraries(in: modelURL))
     }
 
@@ -38,7 +38,7 @@ struct TextureAssetInventory {
 
     private static func load(modelURL: URL, libraries: [String]) throws -> TextureAssetInventory {
         let root = modelURL.deletingLastPathComponent()
-        guard libraries.count == 1 else { throw invalid("El OBJ debe referenciar una biblioteca MTL.") }
+        guard libraries.count == 1 else { throw invalid("The OBJ must refer to a MTL library.") }
         let mtl = try containedFile(libraries[0], in: root)
         let materialText = try String(contentsOf: mtl, encoding: .utf8)
         var current = "", order: [String] = [], materials: [String: [String]] = [:]
@@ -47,7 +47,7 @@ struct TextureAssetInventory {
             if line.hasPrefix("newmtl ") { current = String(line.dropFirst(7)).trimmingCharacters(in: .whitespaces) }
             else if line.hasPrefix("map_Kd ") {
                 let name = String(line.dropFirst(7)).trimmingCharacters(in: .whitespaces)
-                guard !current.isEmpty else { throw invalid("Una textura no tiene material asociado.") }
+                guard !current.isEmpty else { throw invalid("A texture has no associated material.") }
                 if materials[name] == nil { order.append(name) }
                 materials[name, default: []].append(current)
             }
@@ -59,22 +59,22 @@ struct TextureAssetInventory {
                   let properties = CGImageSourceCopyPropertiesAtIndex(image, 0, nil) as? [CFString: Any],
                   let width = (properties[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
                   let height = (properties[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
-                  width > 0, height > 0 else { throw invalid("No se pudo leer la textura referenciada: \(name)") }
+                  width > 0, height > 0 else { throw invalid("Could not read referenced texture: \(name)") }
             assets.append(Asset(relativePath: name, url: url, width: width, height: height, materialNames: materials[name] ?? []))
         }
         return TextureAssetInventory(modelURL: modelURL, mtlURL: mtl, assets: assets)
     }
 
     private static func containedFile(_ name: String, in root: URL) throws -> URL {
-        guard ScanStore.safeRelativePath(name) else { throw invalid("Ruta de textura no válida.") }
+        guard ScanStore.safeRelativePath(name) else { throw invalid("Invalid texture path.") }
         var item = root
         for component in name.split(separator: "/") {
             item.appendPathComponent(String(component))
             guard try item.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else {
-                throw invalid("Las texturas referenciadas no pueden ser enlaces simbólicos.")
+                throw invalid("The referenced textures cannot be symbolic links.")
             }
         }
-        guard try item.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { throw invalid("Falta el archivo referenciado: \(name)") }
+        guard try item.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { throw invalid("Missing referenced file: \(name)") }
         return item
     }
     private static func invalid(_ message: String) -> NSError {

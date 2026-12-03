@@ -39,17 +39,17 @@ enum LocalAIModelRestoration {
                 checkpointDirectory: checkpointDirectory, progress: progress)
         }
         guard model.pathExtension.lowercased() == "usdz", strength.isFinite, (0...1).contains(strength) else {
-            throw invalid("Se necesita un OBJ o USDZ y una intensidad válida.")
+            throw invalid("You need an OBJ or USDZ and a valid intensity.")
         }
         return try ProcessingControl.withControl(control) {
             let fm = FileManager.default
-            guard !fm.fileExists(atPath: output.path) else { throw invalid("La copia de salida ya existe.") }
+            guard !fm.fileExists(atPath: output.path) else { throw invalid("The output copy already exists.") }
             guard !overlaps(output, model.deletingLastPathComponent()) else {
-                throw invalid("La copia necesita una carpeta separada del modelo original.")
+                throw invalid("The copy requires a separate folder from the original model.")
             }
             let work = checkpointDirectory ?? fm.temporaryDirectory.appendingPathComponent("FormaUSDZAI-" + UUID().uuidString)
             guard !overlaps(work, model.deletingLastPathComponent()), !overlaps(work, output) else {
-                throw invalid("La entrada, el avance y la salida necesitan carpetas separadas.")
+                throw invalid("Input, forwarding and output need separate folders.")
             }
             if fm.fileExists(atPath: work.path) { try requireRegular(work, directory: true) }
             else { try fm.createDirectory(at: work, withIntermediateDirectories: true) }
@@ -60,24 +60,24 @@ enum LocalAIModelRestoration {
             if fm.fileExists(atPath: bindingURL.path) {
                 try requireRegular(bindingURL)
                 guard try JSONDecoder().decode(Binding.self, from: Data(contentsOf: bindingURL)) == binding else {
-                    throw invalid("Cambiaron el USDZ, los pesos o la intensidad. Se conserva el avance anterior.")
+                    throw invalid("Changed USDZ, weights or intensity. The previous advance is preserved.")
                 }
             } else {
                 guard try fm.contentsOfDirectory(atPath: work.path).isEmpty else {
-                    throw invalid("La carpeta de avance USDZ no tiene una procedencia válida.")
+                    throw invalid("The USDZ advance folder does not have a valid source.")
                 }
                 try JSONEncoder().encode(binding).write(to: bindingURL, options: .atomic)
             }
             try ProcessingControl.checkpoint(); try pacing?()
-            progress("Leyendo geometría y UV originales del USDZ", 0)
+            progress("Reading original USDZ geometry and UV", 0)
             let archive = try StoredUSDZArchive(url: model)
             let mapping = try USDZTextureRestorationAdapter.loadUVMapping(modelURL: model,
                 textureEntryNames: pngEntries(archive))
-            guard !mapping.triangles.isEmpty else { throw invalid("El USDZ no contiene atlas difusos con UV compatibles.") }
+            guard !mapping.triangles.isEmpty else { throw invalid("USDZ does not contain UV-compatible diffuse atlases.") }
             let input = work.appendingPathComponent("input", isDirectory: true)
             if fm.fileExists(atPath: input.path) { try validateExtracted(archive: archive, original: model, directory: input) }
             else { _ = try archive.extract(toPrivateDirectory: input) }
-            guard let rootEntry = archive.entries.first else { throw invalid("El USDZ está vacío.") }
+            guard let rootEntry = archive.entries.first else { throw invalid("The USDZ is empty.") }
             let layer = input.appendingPathComponent(rootEntry.name)
             var assets: [TextureAssetInventory.Asset] = []
             for path in mapping.triangles.keys.sorted() {
@@ -86,7 +86,7 @@ enum LocalAIModelRestoration {
                       let values = CGImageSourceCopyPropertiesAtIndex(image, 0, nil) as? [CFString: Any],
                       let width = (values[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
                       let height = (values[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
-                      width > 0, height > 0 else { throw invalid("No se pudo leer un atlas del USDZ.") }
+                      width > 0, height > 0 else { throw invalid("Could not read a USDZ atlas.") }
                 assets.append(.init(relativePath: path, url: url, width: width, height: height, materialNames: []))
             }
             let inventory = TextureAssetInventory(modelURL: layer, mtlURL: layer, assets: assets)
@@ -102,7 +102,7 @@ enum LocalAIModelRestoration {
             if fm.fileExists(atPath: restored.path) {
                 try requireRegular(integrity)
                 guard try JSONDecoder().decode([CompletedFile].self, from: Data(contentsOf: integrity)) == completedFiles(restored) else {
-                    throw invalid("Las texturas terminadas no coinciden con su avance guardado.")
+                    throw invalid("Finished textures do not match your saved advance.")
                 }
                 try validateRestoredContents(original: model, extracted: restored, replaced: Set(mapping.triangles.keys))
                 let receipt = restored.appendingPathComponent("ia-local.json")
@@ -117,7 +117,7 @@ enum LocalAIModelRestoration {
                 try JSONEncoder().encode(completedFiles(restored)).write(to: integrity, options: .atomic)
             }
             try ProcessingControl.checkpoint(); try pacing?()
-            progress("Empaquetando USDZ con geometría original", 0.9)
+            progress("Packaging USDZ with original geometry", 0.9)
             let publication = output.deletingLastPathComponent().appendingPathComponent(".usdz-ai-" + UUID().uuidString)
             defer { try? fm.removeItem(at: publication) }
             try fm.createDirectory(at: publication, withIntermediateDirectories: true)
@@ -129,7 +129,7 @@ enum LocalAIModelRestoration {
             try JSONEncoder().encode(report).write(to: publication.appendingPathComponent("ia-local.json"), options: .atomic)
             try ProcessingControl.checkpoint()
             try fm.moveItem(at: publication, to: output)
-            progress("Copia USDZ restaurada; geometría y originales conservados", 1)
+            progress("Restored USDZ copy; geometry and preserved originals", 1)
             return report
         }
     }
@@ -149,17 +149,17 @@ enum LocalAIModelRestoration {
             let restored = try TextureAssetInventory.load(modelURL: candidate)
             guard FileManager.default.contentsEqual(atPath: original.path, andPath: candidate.path),
                   FileManager.default.contentsEqual(atPath: source.mtlURL.path, andPath: restored.mtlURL.path) else {
-                throw invalid("La copia no conserva la geometría y materiales originales.")
+                throw invalid("The copy does not retain the geometry and original materials.")
             }
             return
         }
         let source = try StoredUSDZArchive(url: original), target = try StoredUSDZArchive(url: candidate)
-        guard source.entries.map(\.name) == target.entries.map(\.name) else { throw invalid("La copia cambió los miembros del USDZ.") }
+        guard source.entries.map(\.name) == target.entries.map(\.name) else { throw invalid("The copy changed the members of USDZ.") }
         let diffuse = Set(try USDZTextureRestorationAdapter.loadUVMapping(modelURL: original,
             textureEntryNames: pngEntries(source)).triangles.keys)
         for (a, b) in zip(source.entries, target.entries) where !diffuse.contains(a.name) {
             guard a.size == b.size, try equalBytes(original, offset: a.offset, candidate, offset: b.offset, count: a.size) else {
-                throw invalid("La copia cambió geometría, UV o un recurso que no es color difuso.")
+                throw invalid("The copy changed geometry, UV or a resource that is not diffuse color.")
             }
         }
     }
@@ -167,12 +167,12 @@ enum LocalAIModelRestoration {
     private static func validateExtracted(archive: StoredUSDZArchive, original: URL, directory: URL) throws {
         try requireRegular(directory, directory: true)
         let files = try CooperativeFileIO.inventory(directory).filter { !$0.directory }
-        guard Set(files.map(\.name)) == Set(archive.entries.filter { !$0.isDirectory }.map(\.name)) else { throw invalid("La extracción guardada no coincide con el USDZ original.") }
+        guard Set(files.map(\.name)) == Set(archive.entries.filter { !$0.isDirectory }.map(\.name)) else { throw invalid("The saved extraction does not match the original USDZ.") }
         for entry in archive.entries where !entry.isDirectory {
             let file = directory.appendingPathComponent(entry.name); try requireRegular(file)
             guard try fileSize(file) == entry.size,
                   try equalBytes(original, offset: entry.offset, file, offset: 0, count: entry.size) else {
-                throw invalid("La extracción guardada fue modificada; las fuentes se conservan.")
+                throw invalid("Saved extraction was modified; sources are preserved.")
             }
         }
     }
@@ -180,13 +180,13 @@ enum LocalAIModelRestoration {
         let archive = try StoredUSDZArchive(url: original)
         let files = try CooperativeFileIO.inventory(extracted).filter { !$0.directory }
         guard Set(files.map(\.name)) == Set(archive.entries.filter { !$0.isDirectory }.map(\.name)).union(["ia-local.json"]) else {
-            throw invalid("El resultado intermedio contiene archivos inesperados.")
+            throw invalid("The intermediate result contains unexpected files.")
         }
         for entry in archive.entries where !entry.isDirectory && !replaced.contains(entry.name) {
             let file = extracted.appendingPathComponent(entry.name); try requireRegular(file)
             guard try fileSize(file) == entry.size,
                   try equalBytes(original, offset: entry.offset, file, offset: 0, count: entry.size) else {
-                throw invalid("El resultado intermedio cambió la geometría original.")
+                throw invalid("The intermediate result changed the original geometry.")
             }
         }
     }
@@ -205,13 +205,13 @@ enum LocalAIModelRestoration {
         return true
     }
     private static func fileSize(_ url: URL) throws -> UInt64 {
-        guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size >= 0 else { throw invalid("Tamaño de archivo inválido.") }
+        guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size >= 0 else { throw invalid("Invalid file size.") }
         return UInt64(size)
     }
     private static func requireRegular(_ url: URL, directory: Bool = false) throws {
         let value = try url.resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey])
         guard value.isSymbolicLink != true, directory ? value.isDirectory == true : value.isRegularFile == true else {
-            throw invalid("La copia necesita archivos y carpetas regulares.")
+            throw invalid("Copying needs regular files and folders.")
         }
     }
     private static func overlaps(_ a: URL, _ b: URL) -> Bool {

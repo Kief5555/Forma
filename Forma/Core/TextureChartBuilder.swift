@@ -56,10 +56,10 @@ enum TextureChartBuilder {
         case insufficientMemory
         var errorDescription: String? {
             switch self {
-            case .invalidFace(let id): "La cara \(id) no tiene coordenadas fotográficas válidas."
-            case .invalidDimensions(let id): "Las dimensiones de la fotografía \(id) no son válidas."
-            case .sizeOverflow: "Las regiones fotográficas exceden el rango de direcciones disponible."
-            case .insufficientMemory: "No hay memoria disponible para agrupar estas regiones; las fuentes se conservan."
+            case .invalidFace(let id): "The \(id) face has no valid photographic coordinates."
+            case .invalidDimensions(let id): "The dimensions of the photograph \(id) are invalid."
+            case .sizeOverflow: "Photographic regions exceed the range of addresses available."
+            case .insufficientMemory: "There is no memory available to group these regions; the sources are preserved."
             }
         }
     }

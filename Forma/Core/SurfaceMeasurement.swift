@@ -14,13 +14,13 @@ enum SurfaceMeasurement {
 
         var errorDescription: String? {
             switch self {
-            case .insufficientPoints: return "Marca al menos tres puntos para medir un área."
-            case .nonFinite: return "La selección contiene coordenadas no válidas. Vuelve a marcar los puntos."
+            case .insufficientPoints: return "Mark at least three points to measure one area."
+            case .nonFinite: return "The selection contains invalid coordinates. Remark points."
             case .nonPlanar(let deviation, let tolerance):
-                return String(format: "Los puntos no forman un plano: desviación %.3f m; tolerancia %.3f m. Selecciona una sola superficie plana.", deviation, tolerance)
-            case .selfIntersection: return "El contorno se cruza, se toca a sí mismo o vuelve sobre un tramo. Marca los puntos siguiendo el borde en orden."
-            case .degenerate: return "La selección tiene puntos repetidos, lados demasiado cortos o no encierra un área."
-            case .unrepresentableArea: return "El área excede el rango numérico de la medición. Selecciona una región más pequeña."
+                return String(format: "The points do not form a plane: deviation %.3f m; tolerance %.3f m. Select a single flat surface.", deviation, tolerance)
+            case .selfIntersection: return "The outline crosses, touches itself or returns on a stretch. Marks the points following the border in order."
+            case .degenerate: return "The selection has repeated points, too short sides or does not contain an area."
+            case .unrepresentableArea: return "The area exceeds the numerical range of the measurement. Select a smaller region."
             }
         }
     }

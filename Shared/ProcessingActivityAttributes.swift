@@ -18,13 +18,13 @@ struct FormaProcessingAttributes: ActivityAttributes {
 /// LiveActivityIntent executes in the host application's process, where the active
 /// processing controller receives this notification. No shared container is needed.
 struct FormaProcessingActionIntent: LiveActivityIntent {
-    static var title: LocalizedStringResource = "Controlar procesamiento de Forma"
-    static var description = IntentDescription("Pausa o reanuda el trabajo local que aparece en la actividad de Forma.")
+    static var title: LocalizedStringResource = "Control Forma Processing"
+    static var description = IntentDescription("Pause or resume the local work that appears in the Forma activity.")
     static var openAppWhenRun: Bool = false
     static var authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
 
-    @Parameter(title: "Trabajo") var jobID: String
-    @Parameter(title: "Acción") var action: String
+    @Parameter(title: "Job") var jobID: String
+    @Parameter(title: "Action") var action: String
 
     init() {}
 

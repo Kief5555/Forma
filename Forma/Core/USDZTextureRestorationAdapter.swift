@@ -21,11 +21,11 @@ enum USDZTextureRestorationAdapter {
     static func loadUVMapping(modelURL: URL, textureEntryNames: Set<String>) throws -> Mapping {
         try ProcessingControl.checkpoint()
         guard modelURL.isFileURL, modelURL.pathExtension.lowercased() == "usdz" else {
-            throw invalid("La restauración USDZ necesita un archivo local USDZ.")
+            throw invalid("USDZ restoration needs a local USDZ file.")
         }
         let values = try modelURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
         guard values.isRegularFile == true, values.isSymbolicLink != true else {
-            throw invalid("El USDZ debe ser un archivo regular, sin enlaces simbólicos.")
+            throw invalid("USDZ should be a regular file, without symbolic links.")
         }
         // Do not call loadTextures(): Model IO is used only to read CPU mesh/UV
         // buffers. The four 8K atlases, for example, need not reside in the GPU.
@@ -39,7 +39,7 @@ enum USDZTextureRestorationAdapter {
     static func mapping(in asset: MDLAsset, archiveURL: URL, textureEntryNames: Set<String>) throws -> Mapping {
         guard !textureEntryNames.isEmpty,
               textureEntryNames.allSatisfy({ safePath($0) && URL(fileURLWithPath: $0).pathExtension.lowercased() == "png" }) else {
-            throw invalid("El USDZ no tiene una lista válida de atlas PNG internos.")
+            throw invalid("USDZ does not have a valid list of internal PNG atlases.")
         }
         var result: [String: [Triangle]] = [:]
         var vertexCount = 0, triangleCount = 0, materialCount = 0
@@ -49,18 +49,18 @@ enum USDZTextureRestorationAdapter {
                 let submeshes = mesh.submeshes as? [MDLSubmesh] ?? []
                 guard let uv = mesh.vertexAttributeData(forAttributeNamed: MDLVertexAttributeTextureCoordinate, as: .float2),
                       uv.format == .float2, uv.stride >= MemoryLayout<SIMD2<Float>>.size,
-                      mesh.vertexCount > 0 else { throw invalid("Una malla USDZ no expone coordenadas UV compatibles.") }
+                      mesh.vertexCount > 0 else { throw invalid("A USDZ mesh does not expose compatible UV coordinates.") }
                 let required = try checkedByteCount(count: mesh.vertexCount, stride: uv.stride,
                                                     elementBytes: MemoryLayout<SIMD2<Float>>.size)
-                guard required <= uv.bufferSize else { throw invalid("El buffer UV del USDZ está incompleto.") }
+                guard required <= uv.bufferSize else { throw invalid("The USDZ UV buffer is incomplete.") }
                 let nextVertices = vertexCount.addingReportingOverflow(mesh.vertexCount)
-                guard !nextVertices.overflow else { throw invalid("El número de vértices no se puede representar.") }
+                guard !nextVertices.overflow else { throw invalid("The number of vertices cannot be represented.") }
                 vertexCount = nextVertices.partialValue
                 for submesh in submeshes {
                     try ProcessingControl.checkpoint()
                     guard submesh.geometryType == .triangles, submesh.indexCount % 3 == 0,
                           let material = submesh.material else {
-                        throw invalid("La restauración USDZ requiere triángulos con material explícito.")
+                        throw invalid("USDZ restoration requires triangles with explicit material.")
                     }
                     let entry = try textureEntry(material: material, archiveURL: archiveURL, allowed: textureEntryNames)
                     let elementBytes: Int
@@ -68,11 +68,11 @@ enum USDZTextureRestorationAdapter {
                     case .uInt8: elementBytes = 1
                     case .uInt16: elementBytes = 2
                     case .uInt32: elementBytes = 4
-                    default: throw invalid("El USDZ usa un formato de índices no compatible.")
+                    default: throw invalid("USDZ uses a non-compatible index format.")
                     }
                     let bytes = submesh.indexCount.multipliedReportingOverflow(by: elementBytes)
                     guard !bytes.overflow, bytes.partialValue <= submesh.indexBuffer.length else {
-                        throw invalid("El buffer de índices del USDZ está incompleto.")
+                        throw invalid("The USDZ index buffer is incomplete.")
                     }
                     let indices = submesh.indexBuffer.map()
                     func coordinate(_ index: Int) throws -> SIMD2<Float> {
@@ -83,17 +83,17 @@ enum USDZTextureRestorationAdapter {
                         case 2: vertex = Int(address.loadUnaligned(as: UInt16.self))
                         default: vertex = Int(address.loadUnaligned(as: UInt32.self))
                         }
-                        guard vertex < mesh.vertexCount else { throw invalid("Un índice USDZ apunta fuera del buffer UV.") }
+                        guard vertex < mesh.vertexCount else { throw invalid("A USDZ index points outside the UV buffer.") }
                         let value = uv.dataStart.advanced(by: vertex * uv.stride).loadUnaligned(as: SIMD2<Float>.self)
                         guard value.x.isFinite, value.y.isFinite,
                               (0...1).contains(value.x), (0...1).contains(value.y) else {
-                            throw invalid("El atlas USDZ usa UV no finitas o repetidas fuera de 0…1; se conserva original.")
+                            throw invalid("USDZ atlas uses non-finite or repeated UV outside 0…1; it is preserved original.")
                         }
                         return value
                     }
                     var triangles = result.removeValue(forKey: entry) ?? []
                     let count = triangles.count.addingReportingOverflow(submesh.indexCount / 3)
-                    guard !count.overflow else { throw invalid("El número de triángulos no se puede representar.") }
+                    guard !count.overflow else { throw invalid("The number of triangles cannot be represented.") }
                     triangles.reserveCapacity(count.partialValue)
                     for index in stride(from: 0, to: submesh.indexCount, by: 3) {
                         if index & 4095 == 0 { try ProcessingControl.checkpoint() }
@@ -101,7 +101,7 @@ enum USDZTextureRestorationAdapter {
                     }
                     result[entry] = triangles
                     let nextTriangles = triangleCount.addingReportingOverflow(submesh.indexCount / 3)
-                    guard !nextTriangles.overflow else { throw invalid("El número de triángulos no se puede representar.") }
+                    guard !nextTriangles.overflow else { throw invalid("The number of triangles cannot be represented.") }
                     triangleCount = nextTriangles.partialValue
                     materialCount += 1
                 }
@@ -109,7 +109,7 @@ enum USDZTextureRestorationAdapter {
             for child in object.children.objects { try visit(child) }
         }
         for index in 0..<asset.count { try visit(asset.object(at: index)) }
-        guard triangleCount > 0 else { throw invalid("El USDZ no contiene superficies UV restaurables.") }
+        guard triangleCount > 0 else { throw invalid("USDZ does not contain restoreable UV surfaces.") }
         return Mapping(triangles: result, vertexCount: vertexCount, triangleCount: triangleCount, materialCount: materialCount)
     }
 
@@ -117,7 +117,7 @@ enum USDZTextureRestorationAdapter {
         var candidates = Set<String>()
         for property in material.properties(with: .baseColor) {
             if let transform = property.textureSamplerValue?.transform, transform.matrix != matrix_identity_float4x4 {
-                throw invalid("El material USDZ transforma las UV de la textura; se conserva original.")
+                throw invalid("USDZ material transforms UV from texture; it is preserved original.")
             }
             // USDZ importers expose archive[entry] in stringValue. urlValue can
             // refer only to the containing archive and must not be guessed.
@@ -133,16 +133,16 @@ enum USDZTextureRestorationAdapter {
                 if entry == nil, safePath(reference), allowed.contains(reference) { entry = reference }
                 if let entry {
                     guard safePath(entry), allowed.contains(entry) else {
-                        throw invalid("El material USDZ referencia una textura ausente o externa.")
+                        throw invalid("USDZ material refers to an absent or external texture.")
                     }
                     candidates.insert(entry)
                 } else if property.type == .string || property.type == .URL || property.type == .texture {
-                    throw invalid("No se pudo asociar una textura USDZ interna de forma inequívoca.")
+                    throw invalid("It was not possible to associate an internal USDZ texture unequivocally.")
                 }
             }
         }
         guard candidates.count == 1, let entry = candidates.first else {
-            throw invalid("Cada superficie USDZ necesita exactamente un atlas difuso interno compatible.")
+            throw invalid("Each USDZ surface needs exactly a compatible internal diffuse atlas.")
         }
         return entry
     }
@@ -150,7 +150,7 @@ enum USDZTextureRestorationAdapter {
     private static func checkedByteCount(count: Int, stride: Int, elementBytes: Int) throws -> Int {
         let offset = (count - 1).multipliedReportingOverflow(by: stride)
         let size = offset.partialValue.addingReportingOverflow(elementBytes)
-        guard !offset.overflow, !size.overflow else { throw invalid("El tamaño del buffer UV no se puede representar.") }
+        guard !offset.overflow, !size.overflow else { throw invalid("The size of the UV buffer cannot be represented.") }
         return size.partialValue
     }
     private static func safePath(_ path: String) -> Bool {

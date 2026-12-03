@@ -54,7 +54,7 @@ final class GaussianRenderingTests: XCTestCase {
     private func render(rotation: SIMD4<Float>, scale: SIMD3<Float> = SIMD3(0.2,0.04,0.01),
                         coefficients: [SIMD4<Float>]? = nil, degree: Float = 0,
                         eye: SIMD3<Float> = .zero, offscreen: GaussianPoint? = nil) throws -> [UInt8] {
-        guard let device = MTLCreateSystemDefaultDevice() else { throw XCTSkip("Metal no disponible") }
+        guard let device = MTLCreateSystemDefaultDevice() else { throw XCTSkip("Metal not available") }
         let library = try device.makeDefaultLibrary(bundle: Bundle.main)
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = try XCTUnwrap(library.makeFunction(name: "formaGaussianVertex"))

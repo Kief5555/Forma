@@ -13,10 +13,10 @@ enum GaussianDepthOrder {
                               checkCancellation: () throws -> Void = {}) throws -> [UInt32] {
         try checkCancellation()
         guard points.count <= Int(UInt32.max), direction.x.isFinite, direction.y.isFinite, direction.z.isFinite else {
-            throw RGBDDatasetError.invalid("El orden de profundidad excede la precisión numérica del visor.")
+            throw RGBDDatasetError.invalid("The depth order exceeds the numerical accuracy of the viewfinder.")
         }
         if points.isEmpty { return [] }
-        try GaussianMemoryGuard.require(try workingBytes(pointCount: points.count), phase: "ordenar todas las Gaussianas sin reducir el modelo")
+        try GaussianMemoryGuard.require(try workingBytes(pointCount: points.count), phase: "sort all Gaussians without reducing the model")
         let count = points.count
         var keys: [UInt32] = [], source: [UInt32] = []
         keys.reserveCapacity(count); source.reserveCapacity(count)
@@ -27,7 +27,7 @@ enum GaussianDepthOrder {
             // constant makes zoom reuse exact and avoids unnecessary rounding ties.
             let depth = simd_dot(direction,SIMD3(p.x,p.y,p.z))
             guard depth.isFinite else {
-                throw RGBDDatasetError.invalid("La cámara excede la precisión numérica del visor. Los archivos siguen disponibles para exportar.")
+                throw RGBDDatasetError.invalid("The camera exceeds the numerical accuracy of the viewfinder. Files are still available to export.")
             }
             let bits = depth.bitPattern
             let key = depth == 0 ? UInt32(0x80000000) : bits ^ (bits & 0x80000000 == 0 ? 0x80000000 : 0xffffffff)

@@ -52,7 +52,7 @@ final class GaussianMetalRenderer: NSObject, MTKViewDelegate {
         guard let device = view.device, let library = device.makeDefaultLibrary(),
               let vertex = library.makeFunction(name: "formaGaussianVertex"),
               let fragment = library.makeFunction(name: "formaGaussianFragment") else {
-            onStatusChange("Metal o los shaders Gaussian no están disponibles en este dispositivo.")
+            onStatusChange("Metal or Gaussian shaders are not available on this device.")
             return
         }
         let descriptor = MTLRenderPipelineDescriptor()
@@ -63,7 +63,7 @@ final class GaussianMetalRenderer: NSObject, MTKViewDelegate {
         color.sourceRGBBlendFactor = .one; color.destinationRGBBlendFactor = .oneMinusSourceAlpha
         color.sourceAlphaBlendFactor = .one; color.destinationAlphaBlendFactor = .oneMinusSourceAlpha
         do { pipeline = try device.makeRenderPipelineState(descriptor: descriptor) }
-        catch { onStatusChange("No se pudo preparar el visor Metal: \(error.localizedDescription)"); return }
+        catch { onStatusChange("Could not prepare viewfinder Metal: \(error.localizedDescription)"); return }
         queue = device.makeCommandQueue()
         load(url)
     }
@@ -147,7 +147,7 @@ final class GaussianMetalRenderer: NSObject, MTKViewDelegate {
         frameInFlight = false; pendingFrame = false
         pointsBuffer = nil; harmonicsBuffer = nil; orderBuffer = nil; asset = nil
         yaw = 0; pitch = 0.1; fieldOfView = .pi / 3; orbitTarget = nil
-        onStatusChange("Cargando Gaussian 3D…")
+        onStatusChange("Loading Gaussian 3D…")
         performance = ViewerPerformanceRecorder(source: .metalPresentation)
         let currentToken = token
         let work = self.work
@@ -184,13 +184,13 @@ final class GaussianMetalRenderer: NSObject, MTKViewDelegate {
         let harmonicBytes = try GaussianMemoryGuard.bytes(max(1,asset.harmonics.count), stride: MemoryLayout<SIMD4<Float>>.stride)
         guard bytes <= device.maxBufferLength, harmonicBytes <= device.maxBufferLength,
               asset.points.count <= Int(UInt32.max) else {
-            throw RGBDDatasetError.invalid("El modelo excede el espacio de un buffer Metal de este dispositivo. Los archivos completos siguen disponibles para exportar.")
+            throw RGBDDatasetError.invalid("The model exceeds the space of a metal buffer on this device. Full files are still available to export.")
         }
         // CPU arrays are still live during both GPU copies. Account only for
         // the additional GPU allocations, with a fresh available-memory query.
-        try GaussianMemoryGuard.require(try GaussianMemoryGuard.sum(bytes,harmonicBytes), phase: "copiar el modelo completo a Metal")
+        try GaussianMemoryGuard.require(try GaussianMemoryGuard.sum(bytes,harmonicBytes), phase: "copy the complete model to Metal")
         guard let buffer = asset.points.withUnsafeBytes({ device.makeBuffer(bytes: $0.baseAddress!, length: bytes, options: .storageModeShared) }) else {
-            throw RGBDDatasetError.invalid("Metal no pudo reservar memoria para el modelo completo. Libera memoria y vuelve a abrirlo. Los archivos siguen disponibles para exportar.")
+            throw RGBDDatasetError.invalid("Metal could not reserve memory for the complete model. It releases memory and reopens it. Files are still available to export.")
         }
         try work.checkCancellation()
         let harmonics: MTLBuffer?
@@ -201,7 +201,7 @@ final class GaussianMetalRenderer: NSObject, MTKViewDelegate {
             harmonics = asset.harmonics.withUnsafeBytes { device.makeBuffer(bytes: $0.baseAddress!, length: harmonicBytes, options: .storageModeShared) }
         }
         guard let harmonics else {
-            throw RGBDDatasetError.invalid("Metal no pudo reservar memoria para todos los armónicos. Libera memoria y vuelve a abrir el PLY completo. Los archivos siguen disponibles para exportar.")
+            throw RGBDDatasetError.invalid("Metal could not reserve memory for all harmonics. It releases memory and reopens the full PLY. Files are still available to export.")
         }
         var displayAsset = asset
         displayAsset.harmonics = [] // GPU owns SH data; CPU only needs positions for sorting.
@@ -210,9 +210,9 @@ final class GaussianMetalRenderer: NSObject, MTKViewDelegate {
     }
 
     private func status(for asset: GaussianAsset) -> String {
-        let camera = selectedViewpoint.map { "Vista capturada \($0 + 1) de \(viewpoints.count)" } ?? "Vista libre"
+        let camera = selectedViewpoint.map { "Captured view \($0 + 1) of \(viewpoints.count)" } ?? "Free Orbit"
         let issue = viewpointError.map { "\n\($0)" } ?? ""
-        return "\(asset.points.count.formatted()) Gaussianas · \(asset.harmonicDegree >= 0 ? "SH\(asset.harmonicDegree)" : "SPLAT") · Metal\n\(camera) · Arrastra para girar · Pellizca para ampliar\(issue)"
+        return "\(asset.points.count.formatted()) Gaussians · \(asset.harmonicDegree >= 0 ? "SH\(asset.harmonicDegree)" : "SPLAT") · Metal \n \(camera) · Drag to rotate · Pinch to zoom \(issue)"
     }
 
     private func viewDirection() -> SIMD3<Float> {
@@ -243,13 +243,13 @@ final class GaussianMetalRenderer: NSObject, MTKViewDelegate {
                 try work.checkCancellation()
                 // Exact keys, two index arrays, histogram and new GPU order.
                 let peakBytes = try GaussianDepthOrder.workingBytes(pointCount: count,includeGPUOrder: true)
-                try GaussianMemoryGuard.require(peakBytes, phase: "ordenar todas las Gaussianas por profundidad")
+                try GaussianMemoryGuard.require(peakBytes, phase: "sort all Gaussians by depth")
                 let indices = try GaussianDepthOrder.sortedIndices(points: asset.points,direction: direction,checkCancellation: work.checkCancellation)
                 try work.checkCancellation()
                 let orderBytes = try GaussianMemoryGuard.bytes(count, stride: MemoryLayout<UInt32>.stride)
-                try GaussianMemoryGuard.require(orderBytes, phase: "copiar el orden de profundidad a Metal")
+                try GaussianMemoryGuard.require(orderBytes, phase: "copy the depth order to Metal")
                 guard let buffer = indices.withUnsafeBytes({ device.makeBuffer(bytes: $0.baseAddress!, length: orderBytes, options: .storageModeShared) }) else {
-                    throw RGBDDatasetError.invalid("Metal no pudo reservar el orden de profundidad completo. Libera memoria y vuelve a abrir el visor. Los archivos siguen disponibles para exportar.")
+                    throw RGBDDatasetError.invalid("Metal could not reserve the full depth order. It releases memory and reopens the viewer. Files are still available to export.")
                 }
                 return buffer
             }
@@ -360,7 +360,7 @@ final class GaussianMetalRenderer: NSObject, MTKViewDelegate {
                 guard let self, self.token == currentToken, !self.isStopped else { return }
                 self.frameInFlight = false
                 if let message {
-                    self.onStatusChange("Metal no pudo dibujar el modelo: \(message). Los archivos completos siguen disponibles para exportar.")
+                    self.onStatusChange("Metal could not draw model: \(message) . Full files are still available to export.")
                 }
                 if self.pendingFrame { self.pendingFrame = false; self.requestFrame() }
             }

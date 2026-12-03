@@ -12,14 +12,14 @@ enum HybridCapturePreparation {
             if FileManager.default.fileExists(atPath: original.path) {
                 let stored = try JSONDecoder().decode(MeshSnapshot.self, from: Data(contentsOf: original))
                 guard stored.vertices == mesh.vertices, stored.triangles == mesh.triangles else {
-                    throw RGBDDatasetError.invalid("Las fuentes pertenecen a otra malla original.")
+                    throw RGBDDatasetError.invalid("The source files belong to another original mesh.")
                 }
             } else {
                 try JSONEncoder().encode(mesh).write(to: original, options: .atomic)
             }
             try Task.checkCancellation()
             var result = CaptureResult(mesh: mesh, mode: mode, duration: duration,
-                note: "Captura híbrida: geometría LiDAR, fotografías y calibración originales conservadas. La Mac realizará el texturizado; este modelo del iPhone todavía no contiene textura fotográfica.",
+                note: "Hybrid capture: LiDAR geometry, original photographs and calibration preserved. The Mac will perform texturing; this iPhone model still does not contain photographic texture.",
                 cleanupDirectory: datasetDirectory.deletingLastPathComponent())
             result.captureDatasetURL = datasetDirectory
             result.statistics = ["remoteProcessingPending": 1, "texturedFaces": 0,

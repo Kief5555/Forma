@@ -17,7 +17,7 @@ enum DesktopPhotogrammetryCalibration {
                     vertices += mesh.vertexCount
                     for submesh in mesh.submeshes as? [MDLSubmesh] ?? [] {
                         guard submesh.geometryType == .triangles, submesh.indexCount % 3 == 0 else {
-                            throw CaptureError.invalid("la malla no está triangulada")
+                            throw CaptureError.invalid("The mesh is not triangulated")
                         }
                         faces += submesh.indexCount / 3
                     }
@@ -25,7 +25,7 @@ enum DesktopPhotogrammetryCalibration {
                 for child in object.children.objects { try visit(child) }
             }
             for index in 0..<asset.count { try visit(asset.object(at: index)) }
-            guard vertices > 0, faces > 0 else { throw CaptureError.invalid("el modelo no tiene superficies") }
+            guard vertices > 0, faces > 0 else { throw CaptureError.invalid("the model has no surfaces") }
             return ModelGeometryCounts(vertexCount: vertices, faceCount: faces)
         }
     }
@@ -71,7 +71,7 @@ enum DesktopPhotogrammetryCalibration {
     enum CaptureError: LocalizedError {
         case invalid(String)
         var errorDescription: String? {
-            if case .invalid(let reason) = self { return "No se guardó la calibración nativa: " + reason }
+            if case .invalid(let reason) = self { return "Native calibration was not saved: " + reason }
             return nil
         }
     }
@@ -81,7 +81,7 @@ enum DesktopPhotogrammetryCalibration {
         guard !items.isEmpty, Set(items.map(\.filename)).count == items.count,
               Set(items.map(\.frameID)).count == items.count,
               items.allSatisfy({ !$0.filename.isEmpty && !$0.frameID.isEmpty && $0.timestamp.isFinite &&
-                  ($0.filename as NSString).lastPathComponent == $0.filename }) else { throw CaptureError.invalid("el índice de fotografías es ambiguo o no válido") }
+                  ($0.filename as NSString).lastPathComponent == $0.filename }) else { throw CaptureError.invalid("the photo index is ambiguous or invalid") }
         let byFilename = Dictionary(uniqueKeysWithValues: items.map { ($0.filename, $0) })
         let urls = poses.urlsBySample
         var cameras: [Camera] = [], usedFrameIDs = Set<String>()
@@ -89,7 +89,7 @@ enum DesktopPhotogrammetryCalibration {
             try ProcessingControl.checkpoint()
             guard let pose = poses.posesBySample[sampleID], let url = urls[sampleID], url.isFileURL,
                   let item = byFilename[url.lastPathComponent], usedFrameIDs.insert(item.frameID).inserted else {
-                throw CaptureError.invalid("una pose no tiene una URL única asociada a input-order.json (sample \(sampleID))")
+                throw CaptureError.invalid("a pose does not have a unique URL associated with input-order.json (sample \(sampleID) )")
             }
             let transform = pose.transform, matrix = transform.matrix
             let nativeMatrix = (0..<4).flatMap { column in (0..<4).map { matrix[column][$0] } }
@@ -113,7 +113,7 @@ enum DesktopPhotogrammetryCalibration {
                 inputImageHeight: (properties?[kCGImagePropertyPixelHeight as String] as? NSNumber)?.intValue,
                 inputImageOrientation: (properties?[kCGImagePropertyOrientation as String] as? NSNumber)?.intValue))
         }
-        guard !cameras.isEmpty else { throw CaptureError.invalid("Apple no devolvió ninguna pose") }
+        guard !cameras.isEmpty else { throw CaptureError.invalid("Apple didn't return any poses") }
         try writeJSON(CameraDocument(inputCount: items.count, poseCount: cameras.count, cameras: cameras,
             inputsWithoutPose: items.filter { !usedFrameIDs.contains($0.frameID) }), to: destination)
     }
@@ -147,14 +147,14 @@ enum DesktopPhotogrammetryCalibration {
     static func writeBounds(_ bounds: BoundingBox, to destination: URL) throws {
         let minimum = vector(bounds.min), maximum = vector(bounds.max), center = vector(bounds.center), extents = vector(bounds.extents)
         try finite(minimum + maximum + center + extents)
-        guard (0..<3).allSatisfy({ minimum[$0] <= maximum[$0] }) else { throw CaptureError.invalid("los límites están vacíos o invertidos") }
+        guard (0..<3).allSatisfy({ minimum[$0] <= maximum[$0] }) else { throw CaptureError.invalid("the limits are empty or inverted") }
         try writeJSON(BoundsDocument(minimum: minimum, maximum: maximum, center: center, extents: extents), to: destination)
     }
 
     private static func vector(_ value: SIMD3<Float>) -> [Float] { [value.x, value.y, value.z] }
     private static func vector(_ value: SIMD4<Float>) -> [Float] { [value.x, value.y, value.z, value.w] }
     private static func finite(_ values: [Float]) throws {
-        guard values.allSatisfy(\.isFinite) else { throw CaptureError.invalid("Apple devolvió valores NaN o infinitos") }
+        guard values.allSatisfy(\.isFinite) else { throw CaptureError.invalid("Apple returned NaN or infinite values") }
     }
     static func writeJSON<T: Encodable>(_ value: T, to destination: URL) throws {
         try prepareParent(destination); try ProcessingControl.checkpoint()
@@ -163,7 +163,7 @@ enum DesktopPhotogrammetryCalibration {
     }
     private static func prepareParent(_ destination: URL) throws {
         if let attributes = try? FileManager.default.attributesOfItem(atPath: destination.path), attributes[.type] as? FileAttributeType != .typeRegular {
-            throw CaptureError.invalid("el destino no es un archivo regular")
+            throw CaptureError.invalid("the destination is not a regular file")
         }
         try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
     }

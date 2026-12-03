@@ -34,7 +34,7 @@ enum DesktopHybridResultPackage {
         if meshExists { _ = try checkedFile("malla.json", in: folder) }
         let descriptor = HybridTransfer.ResultDescriptor(jobID: jobID, resultID: record.id,
             name: record.name, mode: record.mode.rawValue, duration: record.duration,
-            note: "Resultado local de Forma Desktop; captura original conservada.", statistics: record.statistics,
+            note: "Local result of Forma Desktop; original capture preserved.", statistics: record.statistics,
             modelRelativePath: "modelo/" + relativeModel, packageRelativePath: "modelo",
             meshRelativePath: meshExists ? "malla.json" : nil, gaussianModelRelativePath: gaussian)
         try descriptor.validate()
@@ -128,6 +128,6 @@ enum DesktopHybridResultPackage {
         return current
     }
     private static func invalid() -> HybridTransfer.TransferError {
-        .failed("El paquete derivado no está completo o sus rutas necesitan revisión en la Mac; las fuentes se conservan.")
+        .failed("The derivative package is not complete or your routes need revision on the Mac; the source files are preserved.")
     }
 }

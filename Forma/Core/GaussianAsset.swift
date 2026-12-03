@@ -29,7 +29,7 @@ enum GaussianMemoryGuard {
         guard UInt64(additionalBytes) <= available else {
             let required = ByteCountFormatter.string(fromByteCount: Int64(additionalBytes), countStyle: .memory)
             let current = ByteCountFormatter.string(fromByteCount: Int64(min(available, UInt64(Int64.max))), countStyle: .memory)
-            throw RGBDDatasetError.invalid("No hay memoria disponible para \(phase): se necesitan aproximadamente \(required) adicionales y el sistema informa \(current) disponibles. Cierra otras vistas o libera memoria y vuelve a abrir. Los archivos completos siguen disponibles para exportar; no se ha reducido el modelo.")
+            throw RGBDDatasetError.invalid("No memory is available for \(phase) : approximately \(required) additional is needed and \(current) reporting system available. Closes other views or releases memory and reopens. Full files are still available to export; model has not been reduced.")
         }
     }
 
@@ -49,7 +49,7 @@ enum GaussianMemoryGuard {
             }
         }
         guard pageResult == KERN_SUCCESS, statsResult == KERN_SUCCESS, pageSize > 0 else {
-            throw RGBDDatasetError.invalid("El sistema no pudo consultar la memoria disponible del visor. Vuelve a abrirlo; los archivos siguen disponibles para exportar.")
+            throw RGBDDatasetError.invalid("The system could not consult the viewfinder's available memory. Reopen it; files are still available to export.")
         }
         let pages = try sum(Int(statistics.free_count), Int(statistics.inactive_count))
         return UInt64(try bytes(pages, stride: Int(pageSize)))
@@ -57,7 +57,7 @@ enum GaussianMemoryGuard {
     }
 
     private static func invalidSize() -> RGBDDatasetError {
-        .invalid("El tamaño del modelo excede el espacio de direcciones de este dispositivo. Los archivos completos siguen disponibles para exportar.")
+        .invalid("The model size exceeds the address space of this device. Full files are still available for export.")
     }
 }
 
@@ -96,17 +96,17 @@ struct GaussianAsset: Sendable {
     static func load(url: URL, checkCancellation: () throws -> Void = {}) throws -> Self {
         try checkCancellation()
         if let fileSize = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize {
-            try GaussianMemoryGuard.require(fileSize, phase: "leer el archivo Gaussian")
+            try GaussianMemoryGuard.require(fileSize, phase: "read the Gaussian file")
         }
         if url.pathExtension.lowercased() == "ply" { return try loadPLY(url: url, checkCancellation: checkCancellation) }
         let data = try Data(contentsOf: url, options: .mappedIfSafe)
         guard !data.isEmpty, data.count.isMultiple(of: 32) else {
-            throw RGBDDatasetError.invalid("El archivo .splat está vacío o incompleto.")
+            throw RGBDDatasetError.invalid("The .splat file is either empty or incomplete.")
         }
         try checkCancellation()
         let pointBytes = try GaussianMemoryGuard.bytes(data.count / 32, stride: MemoryLayout<GaussianPoint>.stride)
         // Mapped input pages may still fault in while decoded storage is filled.
-        try GaussianMemoryGuard.require(try GaussianMemoryGuard.sum(pointBytes, data.count), phase: "decodificar el modelo Gaussian")
+        try GaussianMemoryGuard.require(try GaussianMemoryGuard.sum(pointBytes, data.count), phase: "decode Gaussian model")
         var points: [GaussianPoint] = []
         points.reserveCapacity(data.count / 32)
         var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
@@ -120,11 +120,11 @@ struct GaussianAsset: Sendable {
                 let p = SIMD3(f(0), f(4), f(8)), s = SIMD3(f(12), f(16), f(20))
                 guard p.x.isFinite, p.y.isFinite, p.z.isFinite,
                       s.x.isFinite, s.y.isFinite, s.z.isFinite, s.x > 0, s.y > 0, s.z > 0 else {
-                    throw RGBDDatasetError.invalid("El archivo Gaussian contiene coordenadas o escalas no válidas.")
+                    throw RGBDDatasetError.invalid("The Gaussian file contains invalid coordinates or scales.")
                 }
                 var q = SIMD4<Float>(Float(raw[offset+29])/128-1, Float(raw[offset+30])/128-1,
                                      Float(raw[offset+31])/128-1, Float(raw[offset+28])/128-1)
-                guard simd_length_squared(q) > 0.00001 else { throw RGBDDatasetError.invalid("Rotación Gaussian no válida.") }
+                guard simd_length_squared(q) > 0.00001 else { throw RGBDDatasetError.invalid("Invalid Gaussian rotation.") }
                 q = simd_normalize(q)
                 let color = SIMD4<Float>(Float(raw[offset+24])/255, Float(raw[offset+25])/255, Float(raw[offset+26])/255, 1)
                 points.append(.init(positionOpacity: SIMD4(p, Float(raw[offset+27])/255), scale: SIMD4(s, 0), rotation: q, color: color))
@@ -139,13 +139,13 @@ struct GaussianAsset: Sendable {
     private static func loadPLY(url: URL, checkCancellation: () throws -> Void) throws -> Self {
         let data = try Data(contentsOf: url, options: .mappedIfSafe)
         guard let end = data.range(of: Data("end_header\n".utf8)) ?? data.range(of: Data("end_header\r\n".utf8)) else {
-            throw RGBDDatasetError.invalid("El archivo PLY no contiene una cabecera completa.")
+            throw RGBDDatasetError.invalid("The PLY file does not contain a full header.")
         }
         try checkCancellation()
-        try GaussianMemoryGuard.require(try GaussianMemoryGuard.bytes(end.lowerBound, stride: 4), phase: "leer la cabecera PLY")
+        try GaussianMemoryGuard.require(try GaussianMemoryGuard.bytes(end.lowerBound, stride: 4), phase: "read the PLY header")
         guard let header = String(data: data[..<end.lowerBound], encoding: .utf8),
               header.hasPrefix("ply"), header.contains("format binary_little_endian 1.0") else {
-            throw RGBDDatasetError.invalid("El visor necesita un PLY Gaussian binario little-endian válido.")
+            throw RGBDDatasetError.invalid("The viewer needs a valid PLY Gaussian binary little-endian.")
         }
         var count = 0, names: [String] = [], inVertices = false
         for line in header.split(whereSeparator: { $0 == "\n" || $0 == "\r" }) {
@@ -156,29 +156,29 @@ struct GaussianAsset: Sendable {
                 if inVertices { count = Int(tokens[2]) ?? 0 }
             } else if inVertices, tokens.first == "property" {
                 guard tokens.count == 3, ["float", "float32"].contains(String(tokens[1])) else {
-                    throw RGBDDatasetError.invalid("El PLY Gaussian contiene un tipo de propiedad no compatible.")
+                    throw RGBDDatasetError.invalid("The PLY Gaussian contains a non-compatible property type.")
                 }
                 names.append(String(tokens[2]))
             }
         }
         let required = ["x","y","z","f_dc_0","f_dc_1","f_dc_2","opacity","scale_0","scale_1","scale_2","rot_0","rot_1","rot_2","rot_3"]
-        guard Set(names).count == names.count else { throw RGBDDatasetError.invalid("El PLY repite nombres de propiedades.") }
+        guard Set(names).count == names.count else { throw RGBDDatasetError.invalid("The PLY repeats property names.") }
         let offsets = Dictionary(uniqueKeysWithValues: names.enumerated().map { ($0.element,$0.offset) })
         let rowBytes = try GaussianMemoryGuard.bytes(names.count, stride: 4)
         guard count > 0, !names.isEmpty, required.allSatisfy({ offsets[$0] != nil }),
               count <= Int.max/rowBytes, data.count-end.upperBound >= count*rowBytes else {
-            throw RGBDDatasetError.invalid("El PLY Gaussian está incompleto o no incluye escalas, opacidad y rotaciones.")
+            throw RGBDDatasetError.invalid("The PLY Gaussian is incomplete or does not include scales, opacity and rotations.")
         }
         let restCount = names.filter { $0.hasPrefix("f_rest_") }.count
         guard restCount.isMultiple(of: 3), [0,3,8,15].contains(restCount/3),
               (0..<restCount).allSatisfy({ offsets["f_rest_\($0)"] != nil }) else {
-            throw RGBDDatasetError.invalid("Los armónicos del PLY Gaussian no tienen un formato SH0–SH3 válido.")
+            throw RGBDDatasetError.invalid("PLY Gaussian harmonics do not have a valid SH0–SH3 format.")
         }
         let bases = restCount/3
         let degree = bases == 15 ? 3 : bases == 8 ? 2 : bases == 3 ? 1 : 0
         let harmonicCount = try GaussianMemoryGuard.bytes(count, stride: 16)
         let decodedBytes = try GaussianMemoryGuard.sum(GaussianMemoryGuard.bytes(count, stride: MemoryLayout<GaussianPoint>.stride), GaussianMemoryGuard.bytes(harmonicCount, stride: MemoryLayout<SIMD4<Float>>.stride))
-        try GaussianMemoryGuard.require(try GaussianMemoryGuard.sum(decodedBytes, data.count), phase: "decodificar los parámetros y armónicos Gaussian")
+        try GaussianMemoryGuard.require(try GaussianMemoryGuard.sum(decodedBytes, data.count), phase: "decode Gaussian parameters and harmonics")
         var points: [GaussianPoint] = [], harmonics: [SIMD4<Float>] = []
         points.reserveCapacity(count); harmonics.reserveCapacity(harmonicCount)
         var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude), hi = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
@@ -196,7 +196,7 @@ struct GaussianAsset: Sendable {
                 let dc = SIMD4(field("f_dc_0"),field("f_dc_1"),field("f_dc_2"),Float(0))
                 guard [p.x,p.y,p.z,scale.x,scale.y,scale.z,q.x,q.y,q.z,q.w,opacity,dc.x,dc.y,dc.z].allSatisfy(\.isFinite),
                       scale.x > 0, scale.y > 0, scale.z > 0, simd_length_squared(q) > 0.00001 else {
-                    throw RGBDDatasetError.invalid("El PLY Gaussian contiene parámetros no válidos.")
+                    throw RGBDDatasetError.invalid("The PLY Gaussian contains invalid parameters.")
                 }
                 // Scaling first avoids overflow in the norm of finite large values.
                 q /= max(max(abs(q.x),abs(q.y)),max(abs(q.z),abs(q.w)))
@@ -209,7 +209,7 @@ struct GaussianAsset: Sendable {
                     if b < bases {
                         coefficient = SIMD4(field("f_rest_\(b)"),field("f_rest_\(bases+b)"),field("f_rest_\(2*bases+b)"),0)
                         guard coefficient.x.isFinite, coefficient.y.isFinite, coefficient.z.isFinite else {
-                            throw RGBDDatasetError.invalid("El PLY contiene armónicos no finitos.")
+                            throw RGBDDatasetError.invalid("The PLY contains non-finite harmonics.")
                         }
                     } else { coefficient = .zero }
                     harmonics.append(coefficient)
@@ -227,7 +227,7 @@ struct GaussianAsset: Sendable {
         let radius = Float(max(simd_length(extent)*0.5,0.01))
         guard center.x.isFinite, center.y.isFinite, center.z.isFinite, radius.isFinite,
               (radius*100).isFinite else {
-            throw RGBDDatasetError.invalid("La extensión del modelo excede la precisión numérica del visor. Los archivos siguen disponibles para exportar.")
+            throw RGBDDatasetError.invalid("The extension of the model exceeds the numerical accuracy of the viewer. Files are still available to export.")
         }
         return (center,radius)
     }

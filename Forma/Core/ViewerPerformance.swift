@@ -3,7 +3,7 @@ import QuartzCore
 
 enum ViewerFrameSource: String, Sendable {
     case sceneKitRender, metalPresentation
-    var title: String { self == .sceneKitRender ? "Cadencia de render" : "Cadencia de presentación" }
+    var title: String { self == .sceneKitRender ? "Rendering rate" : "C. Presentation rate" }
 }
 
 struct ViewerPerformanceSnapshot: Equatable, Sendable {

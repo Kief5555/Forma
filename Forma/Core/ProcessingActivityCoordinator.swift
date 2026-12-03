@@ -13,7 +13,7 @@ final class ProcessingExecutionLease: @unchecked Sendable {
     private var cpuOnlyForEntireJob = false
     private var reason: String
     private var activityAvailable = false
-    private var activityStatus = "Aún no se ha solicitado la Live Activity."
+    private var activityStatus = "Live Activity has not yet been requested."
 
     fileprivate init(applicationActive: Bool, reason: String) {
         self.applicationActive = applicationActive
@@ -63,7 +63,7 @@ final class ProcessingExecutionLease: @unchecked Sendable {
         guard !ended else { return }
         backgroundGranted = true
         cpuOnlyForEntireJob = true
-        reason = "iOS autorizó continuar con CPU en segundo plano."
+        reason = "iOS authorized to continue with CPU in the background."
     }
 
     fileprivate func fallback(_ message: String) {
@@ -113,7 +113,7 @@ final class ProcessingActivityCoordinator {
             self.lease = lease
             self.onAction = onAction
             self.onExpiration = onExpiration
-            state = .init(progress: 0, status: "Preparando…", phase: "running", energyLabel: "")
+            state = .init(progress: 0, status: "Preparing…", phase: "running", energyLabel: "")
         }
     }
 
@@ -140,7 +140,7 @@ final class ProcessingActivityCoordinator {
         for activity in Activity<FormaProcessingAttributes>.activities {
             var state = activity.content.state
             state.phase = "failed"
-            state.status = "Procesamiento interrumpido. Abre Forma para revisar el trabajo."
+            state.status = "Interrupted processing. Open Forma to review the work."
             Task {
                 await activity.end(.init(state: state, staleDate: nil),
                                    dismissalPolicy: .after(Date().addingTimeInterval(30)))
@@ -156,29 +156,29 @@ final class ProcessingActivityCoordinator {
         configure()
         if let existing = sessions[id], !existing.finished { return existing.lease }
         let lease = ProcessingExecutionLease(applicationActive: UIApplication.shared.applicationState == .active,
-                                             reason: "El trabajo se pausa al salir de Forma.")
+                                             reason: "The job pauses when you leave Forma.")
         let session = Session(id: id, title: title, lease: lease,
                               onAction: onAction, onExpiration: onExpiration)
         sessions[id] = session
 
         guard !requiresGPU else {
-            lease.fallback("Este trabajo usa Metal. La firma actual no autoriza GPU en segundo plano; se pausa al salir de Forma.")
+            lease.fallback("This work uses Metal. The current app signature does not authorize GPU in the background; it pauses when exiting Forma.")
             startActivity(session)
             return lease
         }
         guard #available(iOS 26.0, *) else {
-            lease.fallback("Esta versión de iOS permite mostrar el progreso, pero el trabajo se pausa al salir de Forma.")
+            lease.fallback("This version of iOS allows you to show progress, but work pauses when you leave Forma.")
             startActivity(session)
             return lease
         }
         guard UIApplication.shared.applicationState == .active else {
-            lease.fallback("iOS no concedió ejecución continua; el trabajo se pausa al salir de Forma.")
+            lease.fallback("iOS did not grant continuous execution; the work pauses upon exiting Forma.")
             startActivity(session)
             return lease
         }
         let requestIdentifier = Self.schedulerPrefix + session.generation.uuidString
         guard registerBackgroundHandler(identifier: requestIdentifier) else {
-            lease.fallback("iOS no permitió registrar esta tarea; el trabajo se pausa al salir de Forma.")
+            lease.fallback("iOS did not allow this task to be recorded; the work is paused when exiting Forma.")
             startActivity(session)
             return lease
         }
@@ -193,7 +193,7 @@ final class ProcessingActivityCoordinator {
             }
             let request = BGContinuedProcessingTaskRequest(
                 identifier: requestIdentifier,
-                title: title, subtitle: "Preparando procesamiento local…")
+                title: title, subtitle: "Preparing local processing…")
             request.strategy = .fail
             // Default resources grant CPU/network only. This implementation does not
             // request GPU or Neural Engine capabilities that are absent from the signature.
@@ -309,7 +309,7 @@ final class ProcessingActivityCoordinator {
             if !session.activityWaitingForForeground {
                 session.activityWaitingForForeground = true
                 session.lease.recordLiveActivity(available: false,
-                    status: "No se solicitó la Live Activity: Forma no estaba en primer plano. Se intentará una vez cuando vuelva y haya otra actualización.")
+                    status: "No Live Activity request: Forma was not in the foreground. It will be attempted once it returns and there is another update.")
                 debugLiveActivity("foreground-required")
             }
             return
@@ -318,7 +318,7 @@ final class ProcessingActivityCoordinator {
         session.activityWaitingForForeground = false
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
             session.lease.recordLiveActivity(available: false,
-                status: "ActivityAuthorizationInfo.areActivitiesEnabled es false; iOS no permite Live Activities para Forma.")
+                status: "Live Activities are disabled for Forma in iOS settings.")
             debugLiveActivity("activities-disabled")
             return
         }
@@ -328,12 +328,12 @@ final class ProcessingActivityCoordinator {
                 content: .init(state: session.state, staleDate: nil, relevanceScore: 100), pushType: nil)
             let state = session.activity.map { String(describing: $0.activityState) } ?? "unknown"
             session.lease.recordLiveActivity(available: session.activity != nil,
-                status: "Activity.request aceptada; estado inicial: \(state). La presentación visual depende de iOS y la extensión.")
+                status: "Activity.request accepted; initial status: \(state). Visual presentation depends on iOS and extension.")
             debugLiveActivity("request-accepted state=\(state)")
         } catch {
             let details = error as NSError
             session.lease.recordLiveActivity(available: false,
-                status: "Activity.request falló: \(String(reflecting: error)); dominio=\(details.domain); código=\(details.code); \(details.localizedDescription)")
+                status: "Activity.request failed: \(String(reflecting: error)) ; domain= \(details.domain) ; code= \(details.code) ; \(details.localizedDescription)")
             debugLiveActivity("request-rejected", error: details)
             // Showing the activity and receiving execution time are independent. The
             // app's existing progress and pause controls remain available on failure.
@@ -372,13 +372,13 @@ final class ProcessingActivityCoordinator {
             // percentage points or a phase change rather than every block.
             let subtitle: String
             switch state.phase {
-            case "pausing": subtitle = "Pausando el procesamiento…"
-            case "paused": subtitle = "Procesamiento en pausa"
-            case "pausedForeground": subtitle = "En pausa · abre Forma para continuar"
-            case "saving": subtitle = "Guardando el resultado"
-            case "completed": subtitle = "Procesamiento completado"
-            case "failed": subtitle = "Procesamiento detenido"
-            default: subtitle = "Procesamiento local en curso"
+            case "pausing": subtitle = "Pausing processing…"
+            case "paused": subtitle = "Processing paused"
+            case "pausedForeground": subtitle = "Paused · open Forma to continue"
+            case "saving": subtitle = "Saving the result"
+            case "completed": subtitle = "Completed processing"
+            case "failed": subtitle = "Processing stopped"
+            default: subtitle = "Ongoing local processing"
             }
             let percent = Int((min(1, max(0, state.progress)) * 100).rounded(.down))
             let key = "\(state.phase):\(percent / 5)"
@@ -412,7 +412,7 @@ final class ProcessingActivityCoordinator {
               session.beginContinuation != nil, session.backgroundTask == nil else { return }
         session.backgroundRequestTimedOut = true
         backgroundRequestOwners.removeValue(forKey: generation)
-        session.lease.fallback("iOS no inició la tarea a tiempo. El trabajo se pausa al salir de Forma.")
+        session.lease.fallback("iOS did not start the task on time. Work pauses when you leave Forma.")
         if #available(iOS 26.0, *) {
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.schedulerPrefix + generation.uuidString)
         }
@@ -422,7 +422,7 @@ final class ProcessingActivityCoordinator {
     private func submissionFailed(id: UUID, generation: UUID, error: Error) {
         guard let session = sessions[id], session.generation == generation,
               session.beginContinuation != nil, session.backgroundTask == nil else { return }
-        session.lease.fallback("iOS no autorizó continuar en segundo plano: \(error.localizedDescription)")
+        session.lease.fallback("iOS did not authorize to continue in the background: \(error.localizedDescription)")
         backgroundRequestOwners.removeValue(forKey: generation)
         resolveBegin(session)
     }
@@ -455,6 +455,6 @@ final class ProcessingActivityCoordinator {
     private func expired(id: UUID, generation: UUID) {
         guard let session = sessions[id], session.generation == generation, !session.finished else { return }
         session.onExpiration()
-        finish(id: id, success: false, status: "iOS detuvo el procesamiento. El original se conserva.")
+        finish(id: id, success: false, status: "iOS stopped processing. The original is preserved.")
     }
 }

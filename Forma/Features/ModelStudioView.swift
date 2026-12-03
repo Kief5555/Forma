@@ -67,9 +67,9 @@ struct ModelStudioView: View {
     private var header: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Estudio 3D")
+                Text("3D Studio")
                     .font(.system(size: 26, weight: .regular, design: .serif))
-                Text(isDemo ? "EJEMPLO · GEOMETRÍA GENERADA" : isGaussian ? "GAUSSIAN · COLOR FOTOGRÁFICO" : "MALLA · EXPLORAR Y MEDIR")
+                Text(isDemo ? "SAMPLE MODEL" : isGaussian ? "GAUSSIAN SPLATTING" : "MESH VIEWER")
                     .font(.system(size: 9, weight: .medium, design: .monospaced))
                     .tracking(1.2)
                     .foregroundStyle(FormaStyle.muted)
@@ -78,11 +78,12 @@ struct ModelStudioView: View {
             Button { dismiss() } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 16, weight: .semibold))
-                    .frame(width: 46, height: 46)
-                    .background(FormaStyle.panel, in: Circle())
+                    .frame(width: 44, height: 44)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Cerrar estudio 3D")
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .tint(.primary)
+            .accessibilityLabel("Close 3D Studio")
             .accessibilityIdentifier("studioClose")
         }
         .padding(.horizontal, 20)
@@ -95,7 +96,7 @@ struct ModelStudioView: View {
             GaussianPreview(modelURL: modelURL,resetRequest: resetRequest,
                             onPerformanceUpdate: showPerformance ? { performance = $0 } : nil,
                             captureDatasetURL: captureDatasetURL)
-                .accessibilityHint("Arrastra para girar y pellizca para ampliar la reconstrucción Gaussian.")
+                .accessibilityHint("Drag to turn and pinch to expand Gaussian reconstruction.")
         } else {
             MeasurementPreview(modelURL: modelURL, measuring: measuring,
                                wireframe: appearance == .wireframe, showTexture: appearance == .texture,
@@ -112,7 +113,7 @@ struct ModelStudioView: View {
             if !isGaussian, hasTexture, appearance == .texture { textureModeControls }
 
             HStack(spacing: 10) {
-                controlButton("Recentrar", symbol: "scope", identifier: "studioRecenter") { resetRenderer() }
+                controlButton("Recenter", symbol: "scope", identifier: "studioRecenter") { resetRenderer() }
                 if !isGaussian {
                     Menu {
                         ForEach(PreviewViewpoint.allCases) { option in
@@ -128,7 +129,7 @@ struct ModelStudioView: View {
                         controlLabel(viewpoint.title, symbol: viewpoint.symbol)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Orientación: \(viewpoint.title)")
+                    .accessibilityLabel("Viewpoint: \(viewpoint.title)")
                     .accessibilityIdentifier("studioViewpoint")
 
                     Button {
@@ -136,15 +137,15 @@ struct ModelStudioView: View {
                         distance = nil
                         area = nil
                     } label: {
-                        controlLabel("Medir", symbol: "ruler", selected: measuring)
+                        controlLabel("Measure", symbol: "ruler", selected: measuring)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(measuring ? "Desactivar medición" : "Activar medición")
-                    .accessibilityValue(measuring ? "Activada" : "Desactivada")
+                    .accessibilityLabel(measuring ? "Disable Measurement" : "Enable Measurement")
+                    .accessibilityValue(measuring ? "On" : "Off")
                     .accessibilityAddTraits(measuring ? .isSelected : [])
                     .accessibilityIdentifier("studioMeasure")
                 }
-                controlButton("Rendimiento",symbol: "speedometer",identifier: "studioPerformance") { showPerformance.toggle() }
+                controlButton("Performance",symbol: "speedometer",identifier: "studioPerformance") { showPerformance.toggle() }
             }
 
             if showPerformance { performanceHUD }
@@ -155,19 +156,19 @@ struct ModelStudioView: View {
                         Button(option.title) { antialiasingSamples = option.rawValue }
                     }
                 } label: {
-                    Label("Bordes: \((PreviewAntialiasing(rawValue: antialiasingSamples) ?? .sharp).title)", systemImage: "circle.lefthalf.filled")
+                    Label("Antialiasing: \((PreviewAntialiasing(rawValue: antialiasingSamples) ?? .sharp).title)", systemImage: "circle.lefthalf.filled")
                         .font(.system(size: 12)).frame(maxWidth: .infinity, minHeight: 36)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("studioAntialiasing")
-                Text("Más suavizado mejora los contornos y requiere más GPU. Las fotos y la geometría conservan su resolución. Se usa el nivel compatible con el dispositivo.")
+                Text("Higher antialiasing smooths edges and uses more GPU time.")
                     .font(.system(size: 10)).foregroundStyle(FormaStyle.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             if measuring && !isGaussian { measurementControls }
             else {
-                Text(isGaussian ? "Arrastra para girar · Pellizca para ampliar" : "Gira y amplía con los dedos · Las vistas siguen los ejes del modelo")
+                Text(isGaussian ? "Drag to rotate · Pinch to zoom" : "Drag to rotate · Pinch to zoom")
                     .font(.system(size: 11))
                     .foregroundStyle(FormaStyle.muted)
                     .multilineTextAlignment(.center)
@@ -184,17 +185,17 @@ struct ModelStudioView: View {
             VStack(alignment: .leading,spacing: 5) {
                 if let performance {
                     let cadence = performance.activeFramesPerSecond(at: CACurrentMediaTime())
-                    Text("\(performance.source.title): \(cadence.map { String(format: "%.1f",$0) } ?? "—") FPS · \(performance.frameCount.formatted()) cuadros")
+                    Text("\(performance.source.title): \(cadence.map { String(format: "%.1f",$0) } ?? "—") FPS · \(performance.frameCount.formatted()) frames")
                         .accessibilityIdentifier("studioObservedFrames")
-                    Text("Lectura \(milliseconds(performance.loadSeconds)) · Preparación \(milliseconds(performance.preparationSeconds)) · Primer cuadro \(milliseconds(performance.readySeconds))")
+                    Text("Load \(milliseconds(performance.loadSeconds)) · Prepare \(milliseconds(performance.preparationSeconds)) · First frame \(milliseconds(performance.readySeconds))")
                     #if targetEnvironment(simulator)
-                    Text(performance.source == .metalPresentation ? "El simulador no ofrece tiempos de presentación Metal. Se muestran tiempos de CPU." : cadence == nil ? "Sin cadencia activa. Gira el modelo para medir." : "Medición de este visor durante el movimiento.")
+                    Text(performance.source == .metalPresentation ? "The simulator does not offer Metal presentation times. CPU times are displayed." : cadence == nil ? "Rotate the model to measure the frame rate." : "Frame rate measured while the model is moving.")
                         .foregroundStyle(FormaStyle.muted)
                     #else
-                    Text(cadence == nil ? "Sin cadencia activa. Gira el modelo para medir." : "Medición de este visor durante el movimiento.")
+                    Text(cadence == nil ? "Rotate the model to measure the frame rate." : "Frame rate measured while the model is moving.")
                         .foregroundStyle(FormaStyle.muted)
                     #endif
-                } else { Text("Esperando medidas del visor…") }
+                } else { Text("Waiting for measurements from the viewer…") }
             }
             .font(.system(size: 10,design: .monospaced))
             .frame(maxWidth: .infinity,alignment: .leading)
@@ -226,7 +227,7 @@ struct ModelStudioView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(option == .texture && !hasTexture)
-                .accessibilityLabel(option == .texture && !hasTexture ? "Textura no disponible en este modelo" : option.title)
+                .accessibilityLabel(option == .texture && !hasTexture ? "Texture not available in this model" : option.title)
                 .accessibilityAddTraits(appearance == option ? .isSelected : [])
                 .accessibilityIdentifier("studioAppearance_\(option.rawValue)")
             }
@@ -234,12 +235,12 @@ struct ModelStudioView: View {
         .padding(5)
         .background(FormaStyle.panel, in: RoundedRectangle(cornerRadius: 17))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Apariencia de la malla")
+        .accessibilityLabel("Mesh Appearance")
     }
 
     private var textureModeControls: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Picker("Resolución de textura", selection: $textureMode) {
+            Picker("Texture resolution", selection: $textureMode) {
                 ForEach(MeshPreviewTextureMode.allCases) { mode in
                     Text(mode.title).tag(mode)
                 }
@@ -248,8 +249,8 @@ struct ModelStudioView: View {
             .frame(minHeight: 40)
             .accessibilityIdentifier("studioTextureMode")
             Text(textureMode == .original
-                 ? "Usa las imágenes completas del modelo."
-                 : "Adapta las imágenes de pantalla para explorar con fluidez.")
+                 ? "Use the complete images of the model."
+                 : "Adapt the screen images to explore smoothly.")
                 .font(.system(size: 10))
                 .foregroundStyle(FormaStyle.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -258,9 +259,9 @@ struct ModelStudioView: View {
 
     private var measurementControls: some View {
         VStack(spacing: 10) {
-            Picker("Tipo de medición", selection: $measurementMode) {
-                Text("Distancia").tag(StudioMeasurementMode.distance)
-                Text("Área plana").tag(StudioMeasurementMode.area)
+            Picker("Measurement type", selection: $measurementMode) {
+                Text("Distance").tag(StudioMeasurementMode.distance)
+                Text("Planar Area").tag(StudioMeasurementMode.area)
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("studioMeasurementMode")
@@ -275,21 +276,21 @@ struct ModelStudioView: View {
                         .font(.system(size: 21, weight: .medium, design: .monospaced))
                         .foregroundStyle(FormaStyle.accent)
                         .accessibilityIdentifier("studioMeasurementResult")
-                    Text(measurementMode == .area ? "Marca esquinas en orden en un mismo plano." : "Toca dos puntos de la superficie.")
+                    Text(measurementMode == .area ? "Mark corners in order on the same plane." : "Touch two points on the surface.")
                         .font(.system(size: 11))
                         .foregroundStyle(FormaStyle.muted)
                 }
                 Spacer(minLength: 0)
                 Button { resetRenderer() } label: {
-                    Label("Rehacer", systemImage: "arrow.counterclockwise")
+                    Label("Reset", systemImage: "arrow.counterclockwise")
                         .font(.system(size: 12, weight: .medium))
                         .frame(minWidth: 66, minHeight: 44)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Rehacer medición y recentrar modelo")
+                .accessibilityLabel("Redo measurement and recenter model")
                 .accessibilityIdentifier("studioResetMeasurement")
             }
-            Text("Estimación del modelo en metros. La precisión depende de la captura.")
+            Text("Model estimate in meters. Accuracy depends on capture.")
                 .font(.system(size: 10))
                 .foregroundStyle(FormaStyle.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -300,9 +301,9 @@ struct ModelStudioView: View {
 
     private var measurementText: String {
         if measurementMode == .area {
-            return area.map { String(format: "%.3f m²", $0) } ?? "Área: — m²"
+            return area.map { String(format: "%.3f m²", $0) } ?? "Area: — m²"
         }
-        return distance.map { String(format: "%.3f m", $0) } ?? "Distancia: — m"
+        return distance.map { String(format: "%.3f m", $0) } ?? "Distance: — m"
     }
 
     private func controlButton(_ title: String, symbol: String, identifier: String,
@@ -337,9 +338,9 @@ private enum StudioAppearance: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .texture: return "Textura"
-        case .solid: return "Sólido"
-        case .wireframe: return "Malla"
+        case .texture: return "Texture"
+        case .solid: return "Solid"
+        case .wireframe: return "Mesh"
         }
     }
     var symbol: String {

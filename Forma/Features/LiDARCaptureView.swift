@@ -67,19 +67,18 @@ struct LiDARCaptureView: View {
                         else { close() }
                     } label: {
                         Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
-                            .background(.black.opacity(0.45), in: Circle())
-                    }.accessibilityLabel("Cerrar captura").accessibilityIdentifier("closeCapture")
+                    }.buttonStyle(.glass).buttonBorderShape(.circle).tint(.white).accessibilityLabel("Close Capture").accessibilityIdentifier("closeCapture")
                     Spacer()
                     VStack(alignment: .trailing, spacing: 4) {
-                        Text("ESCANEO LIDAR").font(.caption.weight(.bold)).tracking(2)
-                        Text(capture.elapsed.formatted(.number.precision(.fractionLength(0))) + (offloadProcessing ? " s · Híbrido" : " s · iPhone"))
+                        Text("LIDAR SCAN").font(.caption.weight(.bold)).tracking(2)
+                        Text(capture.elapsed.formatted(.number.precision(.fractionLength(0))) + (offloadProcessing ? " s · Hybrid" : " s · iPhone"))
                             .font(.caption.monospacedDigit()).foregroundStyle(.white.opacity(0.75))
                     }
                 }
                 if capture.isSupported {
                     HStack(spacing: 24) {
-                        metric("VÉRTICES", value: capture.vertexCount.formatted())
-                        metric("TRIÁNGULOS", value: capture.faceCount.formatted())
+                        metric("VERTICES", value: capture.vertexCount.formatted())
+                        metric("TRIANGLES", value: capture.faceCount.formatted())
                         Spacer(minLength: 0)
                         Image(systemName: capture.isRunning ? "record.circle" : "pause.circle")
                             .foregroundStyle(capture.isRunning ? accent : .white)
@@ -87,28 +86,28 @@ struct LiDARCaptureView: View {
                     .padding(16).background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 18))
                     ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
-                        Toggle("Máxima calidad de imagen", isOn: Binding(get: { capture.maximumQuality }, set: { capture.setMaximumQuality($0) }))
+                        Toggle("Maximum image quality", isOn: Binding(get: { capture.maximumQuality }, set: { capture.setMaximumQuality($0) }))
                             .font(.subheadline).tint(accent)
                             .disabled(capture.isSaving || capture.isWritingKeyframe)
                         LiDARQualityControls(settings: $capture.qualitySettings, captureSettingsLocked: capture.captureSettingsLocked)
                             .disabled(capture.isSaving)
                             .onChange(of: capture.qualitySettings.nativePlaneAssistance) { _, _ in capture.applyPlaneAssistance() }
-                        Text(capture.cameraResolution + " · \(capture.savedPhotos) fotos · \(capture.savedDepthFrames) RGB-D")
+                        Text(capture.cameraResolution + " · \(capture.savedPhotos) photos · \(capture.savedDepthFrames) RGB-D")
                             .font(.caption.monospacedDigit()).foregroundStyle(.white.opacity(0.8))
-                        Text(capture.arCallbackFPS > 0 ? String(format: "AR %.0f fps · Vista %.0f fps · Escritura %.0f ms", capture.arCallbackFPS,
-                                    capture.previewCallbackFPS, capture.lastWriteMilliseconds) : "AR — fps · Vista — fps · Escritura — ms")
+                        Text(capture.arCallbackFPS > 0 ? String(format: "AR %.0f fps · View %.0f fps · Write %.0f ms", capture.arCallbackFPS,
+                                    capture.previewCallbackFPS, capture.lastWriteMilliseconds) : "AR — fps · View — fps · Write — ms")
                             .font(.caption2.monospacedDigit()).foregroundStyle(.white.opacity(0.65))
                         if capture.savedHighResolutionPhotos > 0 {
-                            Text("\(capture.savedHighResolutionPhotos) fotos HiRes · última: \(capture.lastSavedResolution)")
+                            Text("\(capture.savedHighResolutionPhotos) photos HiRes · last: \(capture.lastSavedResolution)")
                                 .font(.caption2).foregroundStyle(.white.opacity(0.7))
                         }
-                        Label("Guardando fotograma a resolución nativa…", systemImage: "externaldrive.badge.timemachine")
+                        Label("Saving frame to native resolution…", systemImage: "externaldrive.badge.timemachine")
                             .font(.caption2).foregroundStyle(.orange).opacity(capture.isWritingKeyframe ? 1 : 0)
                             .accessibilityHidden(!capture.isWritingKeyframe)
                         Button { capture.captureHighResolutionPhoto(manual: true) } label: {
-                            Label("Foto HiRes", systemImage: "camera.aperture").font(.subheadline.weight(.semibold))
+                            Label("Take High-Resolution Photo", systemImage: "camera.aperture").font(.subheadline.weight(.semibold))
                         }.disabled(!capture.isRunning || capture.isSaving || capture.isWritingKeyframe)
-                        Text("Fotos automáticas según movimiento y nitidez. Una escritura simultánea para proteger memoria y seguimiento; sin cuota.")
+                        Text("Automatic photos according to movement and sharpness. Simultaneous writing to protect memory and tracking; no fee.")
                             .font(.system(size: 10)).foregroundStyle(.white.opacity(0.6))
                         Text(capture.sensorPacingNotice)
                             .font(.system(size: 10)).foregroundStyle(.white.opacity(0.7))
@@ -118,8 +117,8 @@ struct LiDARCaptureView: View {
                 Spacer()
                 if !capture.isSupported {
                     Image(systemName: "sensor.fill").font(.system(size: 48)).foregroundStyle(accent)
-                    Text("LiDAR no disponible").font(.title2.bold())
-                    Text("Este dispositivo no admite reconstrucción de mallas de ARKit. En el simulador no se puede capturar geometría real.")
+                    Text("LiDAR Unavailable").font(.title2.bold())
+                    Text("Space capture requires an iPhone or iPad with LiDAR and ARKit scene reconstruction.")
                         .font(.body).multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.75))
                     Spacer()
                 }
@@ -141,19 +140,19 @@ struct LiDARCaptureView: View {
                     if capture.isSaving {
                         ProgressView(value: capture.processingProgress).tint(accent)
                         if capture.processingState.isPauseActive {
-                            Label(capture.processingWaitingForForeground ? "Esperando ejecución de iOS" : (capture.processingState.phase == .paused ? "Procesamiento en pausa" : "Solicitando pausa…"),
+                            Label(capture.processingWaitingForForeground ? "Waiting for iOS execution" : (capture.processingState.phase == .paused ? "Pause processing" : "Requesting pause…"),
                                   systemImage: capture.processingState.phase == .paused ? "pause.circle.fill" : "hourglass")
                                 .font(.subheadline.weight(.semibold)).accessibilityIdentifier("lidarProcessingPauseState")
                             Text(capture.processingWaitingForForeground
-                                 ? "El progreso se conserva y continúa al volver a Forma. Una pausa manual se mantiene."
+                                 ? "Progress is preserved and continues upon return to Forma. A manual pause is maintained."
                                  : capture.processingState.phase == .paused
-                                 ? "Se conservan el progreso, las fotografías y la malla. Puedes continuar desde aquí."
-                                 : "Termina la operación de archivo o imagen actual antes de detener el trabajo.")
+                                 ? "The progress, photographs and mesh are preserved. You can continue from here."
+                                 : "Finish the current file or image operation before stopping the work.")
                                 .font(.caption).foregroundStyle(.white.opacity(0.75))
                         }
                     }
                     if capture.cameraDenied {
-                        Button("Abrir ajustes de cámara") {
+                        Button("Open Camera Settings") {
                             if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                         }.buttonStyle(.borderedProminent).tint(accent)
                     }
@@ -165,16 +164,16 @@ struct LiDARCaptureView: View {
                     HStack(spacing: 12) {
                         if capture.isSaving {
                             Button { capture.toggleProcessingPause() } label: {
-                                Label(capture.processingManuallyPaused ? "Continuar" : "Pausar trabajo",
+                                Label(capture.processingManuallyPaused ? "Continue" : "Pause Job",
                                       systemImage: capture.processingManuallyPaused ? "play.fill" : "pause.fill")
                                     .frame(maxWidth: .infinity).frame(height: 54)
                             }.background(.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 16))
                                 .accessibilityIdentifier("pauseLiDARProcessing")
                         } else {
                             Button {
-                                capture.isRunning ? capture.pause(reason: "Captura en pausa") : capture.resume()
+                                capture.isRunning ? capture.pause(reason: "Capture Paused") : capture.resume()
                             } label: {
-                                Label(capture.isRunning ? "Pausar" : "Continuar",
+                                Label(capture.isRunning ? "Pause" : "Continue",
                                       systemImage: capture.isRunning ? "pause.fill" : "play.fill")
                                     .frame(maxWidth: .infinity).frame(height: 54)
                             }.background(.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 16))
@@ -186,14 +185,14 @@ struct LiDARCaptureView: View {
                             HStack {
                                 if capture.isSaving { ProgressView().tint(.white) }
                                 else { Image(systemName: "checkmark") }
-                                Text(capture.isSaving ? "Preparando malla…" : "Guardar")
+                                Text(capture.isSaving ? "Preparing mesh…" : "Save")
                             }.font(.headline).frame(maxWidth: .infinity).frame(height: 54)
                         }.background(accent, in: RoundedRectangle(cornerRadius: 16))
                             .disabled(capture.faceCount == 0 || capture.isSaving || capture.isRequestingHighResolution)
                             .opacity(capture.faceCount == 0 ? 0.45 : 1)
                     }
                     if capture.isSaving {
-                        Button("Cancelar procesamiento y conservar captura") { capture.cancelProcessing() }
+                        Button("Cancel processing and retain capture") { capture.cancelProcessing() }
                             .font(.caption).foregroundStyle(.white.opacity(0.8))
                             .accessibilityIdentifier("cancelLiDARProcessing")
                     }
@@ -206,9 +205,9 @@ struct LiDARCaptureView: View {
         .onDisappear { capture.viewDisappeared() }
         .onChange(of: scenePhase) { _, phase in capture.applicationPhaseChanged(phase) }
         .interactiveDismissDisabled(capture.isSaving)
-        .confirmationDialog("¿Descartar esta captura y sus imágenes originales?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
-            Button("Descartar captura", role: .destructive) { close() }
-            Button("Seguir escaneando", role: .cancel) {}
+        .confirmationDialog("Discard this capture and its original images?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
+            Button("Discard Capture", role: .destructive) { close() }
+            Button("Keep Scanning", role: .cancel) {}
         }
     }
 
@@ -351,14 +350,14 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
     @Published var vertexCount = 0
     @Published var faceCount = 0
     @Published var elapsed: TimeInterval = 0
-    @Published var status = "Preparando cámara"
+    @Published var status = "Preparing Camera"
     @Published var statusSymbol = "viewfinder"
-    @Published var guidance = "Recorre despacio el espacio. Vuelve a pasar por los huecos de la malla naranja."
+    @Published var guidance = "Go through the space slowly. Go back through the gaps of the orange mesh."
     @Published var depthQuality: String?
     @Published var thermalWarning: String?
     @Published var maximumQuality = true
     @Published var qualitySettings = LiDARQualitySettings()
-    @Published var cameraResolution = "Resolución pendiente del sensor"
+    @Published var cameraResolution = "Pending resolution of the sensor"
     @Published var lastSavedResolution = ""
     @Published var savedPhotos = 0
     @Published var savedDepthFrames = 0
@@ -373,7 +372,7 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
     @Published var previewCallbackFPS = 0.0
     @Published var lastWriteMilliseconds = 0.0
     @Published var sensorFormatFPS = 0
-    @Published var sensorPacingNotice = "Vista, malla visual y selección automática hasta 5 fps; seguimiento según los formatos reales de ARKit."
+    @Published var sensorPacingNotice = "View, visual mesh and automatic selection up to 5 fps; tracking according to actual ARKit formats."
 
     let isSupported = ARWorldTrackingConfiguration.isSupported && ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh)
     private let session = ARSession()
@@ -444,7 +443,7 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
     }
     func viewDisappeared() {
         executionState.setVisible(false)
-        pauseCameraSession(reason: "Cámara fuera de pantalla")
+        pauseCameraSession(reason: "Camera off-screen")
         // CPU preparation owns its execution lease and is not cancelled by a view transition.
     }
     func applicationPhaseChanged(_ phase: ScenePhase) {
@@ -465,7 +464,7 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
             resumeCameraIfAllowed()
             endCleanupBackgroundTime()
         } else {
-            pauseCameraSession(reason: "La cámara necesita Forma en primer plano")
+            pauseCameraSession(reason: "The camera needs Forma in the foreground")
             if isSaving && executionState.processingWaitsForForeground { beginCleanupBackgroundTime() }
         }
         synchronizeProcessingGate()
@@ -509,7 +508,7 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
             if authorized {
                 do { self.recording = try RGBDRecording() }
                 catch {
-                    self.status = "No se pudo preparar la captura RGB-D"
+                    self.status = "Could not prepare capture RGB-D"
                     self.guidance = error.localizedDescription
                     self.recordingFailed = true
                     self.executionState.cameraFailed()
@@ -517,11 +516,11 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
                 }
                 self.updateThermalState()
                 if UIApplication.shared.applicationState == .active { self.resumeCameraIfAllowed() }
-                else { self.status = "Cámara lista"; self.guidance = "Toca Continuar para iniciar el escaneo." }
+                else { self.status = "Camera Ready"; self.guidance = "Tap Continue to start scanning." }
             } else {
-                self.status = "Se necesita acceso a la cámara"
+                self.status = "Camera access required"
                 self.statusSymbol = "camera.fill"
-                self.guidance = "Activa Cámara para Forma en Ajustes. La captura se procesa en este dispositivo."
+                self.guidance = "Enables Camera for Forma in Settings. Capture is processed on this device."
             }
         }
     }
@@ -554,9 +553,9 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
         }
         sensorFormatFPS = config.videoFormat.framesPerSecond
         sensorPacingNotice = sensorFormatFPS > CapturePacingPolicy.phonePreviewFPS
-            ? "Vista, malla visual y selección automática hasta 5 fps. El formato ARKit seleccionado funciona a \(sensorFormatFPS) fps reales; el sensor conserva esa frecuencia."
-            : "Vista, malla visual y selección automática hasta 5 fps · formato ARKit: \(sensorFormatFPS) fps reales."
-        cameraResolution = "Solicitado \(Int(config.videoFormat.imageResolution.width)) × \(Int(config.videoFormat.imageResolution.height)) · sensor \(sensorFormatFPS) fps"
+            ? "View, visual mesh and automatic selection up to 5 fps. The selected ARKit format works at \(sensorFormatFPS) fps; the sensor retains that frequency."
+            : "View, visual mesh and automatic selection up to 5 fps · ARKit format: \(sensorFormatFPS) fps real."
+        cameraResolution = "Requested \(Int(config.videoFormat.imageResolution.width)) × \(Int(config.videoFormat.imageResolution.height)) · sensor \(sensorFormatFPS) fps"
         preview?.preferredFramesPerSecond = CapturePacingPolicy.phonePreviewFPS
         if ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) { config.frameSemantics.insert(.sceneDepth) }
         session.run(config)
@@ -565,29 +564,29 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
         runningSince = ProcessInfo.processInfo.systemUptime
         arWindowStarted = nil
         lastKeyframeEvaluationTimestamp = nil
-        status = "Buscando superficies"
+        status = "Looking for surfaces"
         statusSymbol = "viewfinder"
-        guidance = "Muévete despacio y mantén superficies con detalle dentro de la cámara. Evita espejos y cristales."
+        guidance = "Move slowly and keep surfaces in detail inside the camera. Avoid mirrors and glass."
     }
 
     func setMaximumQuality(_ enabled: Bool) {
         guard !isSaving, !isWritingKeyframe, finalizedMesh == nil else { return }
         maximumQuality = enabled
-        if isRunning { pause(reason: "Actualizando formato de cámara"); resume() }
+        if isRunning { pause(reason: "Updating Camera Formatting"); resume() }
     }
 
     func applyPlaneAssistance() {
         guard !isSaving, finalizedMesh == nil else { return }
-        if isRunning { pause(reason: "Actualizando detección de planos"); resume() }
+        if isRunning { pause(reason: "Updating plane detection"); resume() }
     }
 
     func refreshAuthorization() {
         guard !isClosed, cameraDenied, AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { return }
         permissionGranted = true
         cameraDenied = false
-        status = "Cámara lista"
+        status = "Camera Ready"
         statusSymbol = "camera.fill"
-        guidance = "Toca Continuar para iniciar el escaneo."
+        guidance = "Tap Continue to start scanning."
     }
 
     func pause(reason: String) {
@@ -604,7 +603,7 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
         if !isSaving, hasStarted, !isClosed {
             status = reason
             statusSymbol = "pause.circle"
-            guidance = "La malla capturada se conserva. Retoma desde la misma zona para mantener la orientación."
+            guidance = "The captured mesh is preserved. It takes back from the same area to maintain orientation."
         }
     }
 
@@ -641,7 +640,7 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
         let frozen = finalizedMesh
         guard frozen != nil || !anchors.isEmpty else { return }
         executionState.beginProcessing()
-        pauseCameraSession(reason: "Preparando malla")
+        pauseCameraSession(reason: "Preparing mesh")
         isSaving = true
         let generation = UUID()
         processingGeneration = generation
@@ -653,9 +652,9 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
         previousProcessingIdleTimer = UIApplication.shared.isIdleTimerDisabled
         UIApplication.shared.isIdleTimerDisabled = true
         processingProgress = 0
-        status = "Construyendo la malla local"
+        status = "Building the local mesh"
         statusSymbol = "cube.transparent"
-        guidance = "Uniendo superficies en coordenadas reales, expresadas en metros."
+        guidance = "Uniting surfaces in real coordinates, expressed in meters."
         let duration = accumulated
         let task = Task.detached(priority: .userInitiated) {
             if let frozen { return frozen }
@@ -665,12 +664,12 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
         processingTask = Task { [self] in
             var completed = false
             defer {
-                ProcessingActivityCoordinator.shared.finish(id: generation, success: completed, status: completed ? "Captura preparada" : status)
+                ProcessingActivityCoordinator.shared.finish(id: generation, success: completed, status: completed ? "Capture Ready" : status)
                 processingExecutionLease = nil
                 endCleanupBackgroundTime()
             }
             do {
-                let lease = await ProcessingActivityCoordinator.shared.begin(id: generation, title: "Forma · Preparar captura LiDAR", onAction: { [weak self] action in
+                let lease = await ProcessingActivityCoordinator.shared.begin(id: generation, title: "Forma · Prepare capture LiDAR", onAction: { [weak self] action in
                     guard let self, self.isSaving, self.processingGeneration == generation else { return }
                     if action == "pause" { self.pauseProcessing() }
                     else if action == "resume" { self.resumeProcessingByUser() }
@@ -693,15 +692,15 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
                 if let keyframeTask = self.keyframeTask { await keyframeTask.value }
                 try Task.checkCancellation()
                 guard !self.isClosed else { return }
-                guard let recording = self.recording else { throw RGBDDatasetError.invalid("Las fuentes de esta captura no están disponibles para guardar.") }
+                guard let recording = self.recording else { throw RGBDDatasetError.invalid("The sources of this capture are not available to save.") }
                 self.updateCaptureMetrics()
                 try await recording.flush()
                 try await self.waitForProcessingGate(control)
-                self.status = "Texturizando geometría"
-                self.guidance = "Usando fotografías originales, calibración y profundidad capturadas. Las fuentes se conservan si ocurre un error."
+                self.status = "Texturing geometry"
+                self.guidance = "Using original photographs, calibration and depth captured. Sources are preserved if an error occurs."
                 let result: CaptureResult
                 if self.offloadProcessing {
-                    self.status = "Guardando captura para procesar en Mac"
+                    self.status = "Saving Capture to Process on Mac"
                     result = try await HybridCapturePreparation.prepare(mesh: mesh, datasetDirectory: recording.directory,
                                                                          duration: duration, mode: .lidar)
                 } else {
@@ -731,11 +730,11 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
                 self.processingTask = nil
                 self.processingControl = nil
                 if error is CancellationError {
-                    self.status = "Procesamiento cancelado"
+                    self.status = "Process cancelled"
                     self.statusSymbol = "pause.circle"
-                    self.guidance = "La captura y sus fuentes se conservan. Puedes volver a guardar."
+                    self.guidance = "Capture and its sources are preserved. You can re-save."
                 } else {
-                    self.status = "No se pudo preparar la malla"
+                    self.status = "Couldn’t Prepare the Mesh"
                     self.statusSymbol = "exclamationmark.triangle"
                     self.guidance = error.localizedDescription
                 }
@@ -791,13 +790,13 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
         let waiting = executionState.processingWaitsForForeground && !executionState.processingManuallyPaused
         let phase = state.phase == .paused ? (waiting ? "pausedForeground" : "paused") : (state.isPauseActive ? "pausing" : "running")
         ProcessingActivityCoordinator.shared.update(id: generation, progress: processingProgress,
-            status: waiting ? "Continúa al volver a Forma" : status, phase: phase,
-            energyLabel: "Procesamiento CPU continuo")
+            status: waiting ? "Open Forma to Resume" : status, phase: phase,
+            energyLabel: "Continuous CPU processing")
     }
 
     private func beginCleanupBackgroundTime() {
         guard isSaving, cleanupBackgroundTask == .invalid else { return }
-        cleanupBackgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Conservar captura LiDAR") { [weak self] in
+        cleanupBackgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Store LiDAR capture") { [weak self] in
             Task { @MainActor [weak self] in self?.endCleanupBackgroundTime() }
         }
     }
@@ -836,23 +835,23 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
         elapsed = accumulated + (runningSince.map { ProcessInfo.processInfo.systemUptime - $0 } ?? 0)
         switch frame.camera.trackingState {
         case .normal:
-            status = "Capturando superficies"; statusSymbol = "checkmark.circle"
-            guidance = "Rodea las superficies y observa la malla naranja. Acércate a los huecos y evita movimientos bruscos."
+            status = "Capturing surfaces"; statusSymbol = "checkmark.circle"
+            guidance = "Surround the surfaces and observe the orange mesh. Approach the holes and avoid sudden movements."
         case .notAvailable:
-            status = "Seguimiento no disponible"; statusSymbol = "exclamationmark.triangle"
-            guidance = "Espera a que ARKit recupere la posición antes de seguir avanzando."
+            status = "Follow-up not available"; statusSymbol = "exclamationmark.triangle"
+            guidance = "Wait until ARKit regains position before moving forward."
         case .limited(let reason):
-            status = "Mejora el seguimiento"; statusSymbol = "viewfinder"
+            status = "Improved monitoring"; statusSymbol = "viewfinder"
             switch reason {
-            case .excessiveMotion: guidance = "Reduce la velocidad y mantén el iPhone estable."
-            case .insufficientFeatures: guidance = "Apunta a superficies con textura y mejora la iluminación."
-            case .relocalizing: guidance = "Regresa a una zona que ya hayas escaneado para recuperar la posición."
-            case .initializing: guidance = "Mueve el iPhone suavemente para reconocer el espacio."
-            @unknown default: guidance = "Mantén el iPhone estable y apunta a una superficie con detalle."
+            case .excessiveMotion: guidance = "Slow down and keep your iPhone stable."
+            case .insufficientFeatures: guidance = "Aims for textured surfaces and improves lighting."
+            case .relocalizing: guidance = "Return to an area that you have already scanned to recover the position."
+            case .initializing: guidance = "Move your iPhone gently to recognize the space."
+            @unknown default: guidance = "Keep your iPhone stable and point to a surface in detail."
             }
         }
         depthQuality = Self.depthSummary(frame.sceneDepth)
-        cameraResolution = "Vídeo \(CVPixelBufferGetWidth(frame.capturedImage)) × \(CVPixelBufferGetHeight(frame.capturedImage))"
+        cameraResolution = "Video \(CVPixelBufferGetWidth(frame.capturedImage)) × \(CVPixelBufferGetHeight(frame.capturedImage))"
     }
 
     private func selectKeyframe(from frame: ARFrame) {
@@ -892,8 +891,8 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
                 guard !self.isClosed else { return }
                 self.recordingFailed = true
                 self.executionState.cameraFailed()
-                self.pauseCameraSession(reason: "Escritura RGB-D detenida por un error")
-                self.recordingNotice = "No se ha descartado lo guardado. \(error.localizedDescription) Libera espacio y toca Continuar o vuelve a guardar."
+                self.pauseCameraSession(reason: "RGB-D writing stopped for error")
+                self.recordingNotice = "It has not been ruled out. \(error.localizedDescription) Releases space and taps Continue or save again."
             }
         }
     }
@@ -936,15 +935,15 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
                 self.didSaveFrame(record)
             } catch {
                 guard !self.isClosed else { return }
-                self.recordingNotice = "Foto HiRes no guardada: \(error.localizedDescription). Los fotogramas RGB-D ya guardados se conservan; puedes volver a intentarlo."
+                self.recordingNotice = "Unsaved HiRes photo: \(error.localizedDescription) . The RGB-D frames already saved are preserved; you can try again."
                 if receivedPhoto {
                     self.recordingFailed = true
                     self.executionState.cameraFailed()
-                    self.pauseCameraSession(reason: "Escritura de foto HiRes detenida por un error")
+                    self.pauseCameraSession(reason: "Photo Writing HiRes stopped for a mistake")
                 }
             }
         }
-        if manual { recordingNotice = "Solicitando foto a la resolución que ARKit ofrezca con el formato actual…" }
+        if manual { recordingNotice = "Requesting photo to the resolution that ARKit offers with the current format…" }
     }
 
     private func didSaveFrame(_ frame: RGBDFrameRecord) {
@@ -1007,8 +1006,8 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
         if let start = runningSince { accumulated += ProcessInfo.processInfo.systemUptime - start }
         runningSince = nil; elapsed = accumulated; isRunning = false
         if !isSaving {
-            status = "iOS interrumpió la cámara"
-            guidance = "La captura se conserva y continúa cuando iOS devuelva la cámara, salvo que la hayas pausado."
+            status = "iOS interrupted the camera"
+            guidance = "Capture is preserved and continues when iOS returns the camera, unless you paused it."
         }
     }
 
@@ -1020,20 +1019,20 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
 
     func session(_ session: ARSession, didFailWithError error: Error) {
         executionState.cameraFailed()
-        pauseCameraSession(reason: "Error de captura")
+        pauseCameraSession(reason: "Capture Error")
         statusSymbol = "exclamationmark.triangle"
-        guidance = error.localizedDescription + (maximumQuality ? " Si el formato no es compatible, desactiva Máxima calidad y toca Continuar. Las imágenes guardadas se conservan." : "")
+        guidance = error.localizedDescription + (maximumQuality ? " If the format is not supported, disable Maximum quality and tap Continue. Saved images are preserved." : "")
     }
 
     private func updateThermalState() {
         switch ProcessInfo.processInfo.thermalState {
         case .nominal: thermalWarning = nil; preview?.preferredFramesPerSecond = CapturePacingPolicy.phonePreviewFPS
-        case .fair: thermalWarning = "El dispositivo está templado."; preview?.preferredFramesPerSecond = CapturePacingPolicy.phonePreviewFPS
+        case .fair: thermalWarning = "The device is tempered."; preview?.preferredFramesPerSecond = CapturePacingPolicy.phonePreviewFPS
         case .serious:
-            thermalWarning = "iOS informa temperatura alta. Forma continúa sin añadir una pausa."
+            thermalWarning = "iOS reports high temperature. Forma continues without adding a pause."
             preview?.preferredFramesPerSecond = CapturePacingPolicy.phonePreviewFPS
         case .critical:
-            thermalWarning = "iOS informa temperatura crítica. Forma no añade una pausa; el sistema controla la disponibilidad de la cámara."
+            thermalWarning = "iOS reports critical temperature. Forma does not add a pause; the system controls the availability of the camera."
         @unknown default: thermalWarning = nil
         }
     }
@@ -1052,7 +1051,7 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
             for x in Swift.stride(from: 0, to: width, by: 8) { total += 1; if row[x] == 2 { high += 1 } }
         }
         guard total > 0 else { return nil }
-        return "Confianza del sensor: \(Int(Double(high) / Double(total) * 100)) % alta · muestra de profundidad"
+        return "Sensor confidence: \(Int(Double(high) / Double(total) * 100)) % high · depth sample"
     }
 }
 
@@ -1061,8 +1060,8 @@ private enum LiDARMeshBuilder {
         case empty, capacity
         var errorDescription: String? {
             switch self {
-            case .empty: return "No hay triángulos válidos todavía. Continúa el recorrido y vuelve a guardar."
-            case .capacity: return "La malla supera la capacidad de índices del formato. Guarda el espacio en varias capturas."
+            case .empty: return "There are no valid triangles yet. Continue the route and save again."
+            case .capacity: return "The mesh is too large for this format. Scan and save the space in smaller sections."
             }
         }
     }

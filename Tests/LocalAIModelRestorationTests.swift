@@ -127,14 +127,14 @@ final class LocalAIModelRestorationTests: XCTestCase {
     func testRealCoreMLUSDZRestorationResumesCommittedAtlasAndPreservesNativeGeometry() throws {
         let candidateWeights = ProcessInfo.processInfo.environment["FORMA_TEST_RESTORER_URL"].map { URL(fileURLWithPath: $0) }
             ?? Bundle.main.url(forResource: "RealESRGAN_general_522_fp16", withExtension: "mlmodelc")
-        let weights = try XCTUnwrap(candidateWeights, "Se necesita el modelo real incluido en Forma o FORMA_TEST_RESTORER_URL.")
+        let weights = try XCTUnwrap(candidateWeights, "The actual model included in Forma or FORMA_TEST_RESTORER_URL is required.")
         let temporary=try root();defer{try? fm.removeItem(at:temporary)}
         let model=try fixture(in:temporary), original=try IntegrityManifest.digest(model)
         let output=temporary.appendingPathComponent("derived"),checkpoint=temporary.appendingPathComponent("checkpoint")
         let control=ProcessingControl(),restorer=weights
         XCTAssertThrowsError(try LocalAIModelRestoration.run(model:model,output:output,restorer:restorer,strength:0.5,
             control:control,cpuOnly:true,checkpointDirectory:checkpoint,progress:{ message,_ in
-                if message.contains("avance guardado") { control.cancel() }
+                if message.contains("progress saved") { control.cancel() }
             })) { XCTAssertTrue($0 is CancellationError,"Unexpected first-run failure: \($0)") }
         XCTAssertFalse(fm.fileExists(atPath:output.path))
         let stateURL=checkpoint.appendingPathComponent("atlases/checkpoint.json")

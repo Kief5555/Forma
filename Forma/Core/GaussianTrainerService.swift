@@ -12,15 +12,15 @@ final class GaussianTrainerService: ObservableObject {
     @Published private(set) var iteration = 0
     @Published private(set) var splatCount = 0
     @Published private(set) var milliseconds: Float = 0
-    @Published private(set) var message = "Entrenamiento real de gaussianas sobre imágenes y cámaras calibradas."
+    @Published private(set) var message = "Train Gaussians from calibrated photos and camera poses."
     @Published private(set) var result: CaptureResult?
     @Published private(set) var checkpointURL: URL?
     @Published private(set) var pauseRequested = false
     @Published private(set) var pauseCause: GaussianSessionPauseState.Cause?
     @Published private(set) var memoryWarningCount = 0
     @Published private(set) var waitingForEngine = false
-    @Published private(set) var energyLabel = "Entrenamiento continuo · sin esperas programadas"
-    @Published private(set) var executionNotice = "Continúa con Forma abierta. Al volver de una suspensión de iOS se reanuda desde el checkpoint."
+    @Published private(set) var energyLabel = "Continuous training · no scheduled waits"
+    @Published private(set) var executionNotice = "Keep Forma open while training. If iOS suspends the app, training resumes from the checkpoint when you return."
     private var control: GaussianTrainingControl?
     private var workspace: URL?
     private var recoverySession: GaussianRecoverySession?
@@ -63,7 +63,7 @@ final class GaussianTrainerService: ObservableObject {
             workspace = session.workspaceURL
             checkpointURL = session.checkpointURL
             iteration = session.step
-            message = "Sesión recuperada. Conserva el mismo dataset para continuar."
+            message = "Recovered session. Keep the same dataset to continue."
             let metadataURL = session.workspaceURL.appendingPathComponent("gaussianas.json")
             if let data = try? Data(contentsOf: metadataURL),
                let metadata = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
@@ -80,17 +80,17 @@ final class GaussianTrainerService: ObservableObject {
     func start(datasetURL: URL, iterations: Int, downscale: Float, resumeURL: URL? = nil,
                continuingExport: Bool = false) {
         guard phase != .running, phase != .paused, phase != .exporting else { return }
-        guard #available(iOS 18, *) else { fail("El motor necesita iOS 18 o posterior."); return }
+        guard #available(iOS 18, *) else { fail("The engine needs iOS 18 or later."); return }
         #if targetEnvironment(simulator)
-        fail("El entrenamiento Metal debe validarse en el iPhone físico. El simulador no certifica este motor.")
+        fail("Metal training must be validated on the physical iPhone. The simulator does not certify this engine.")
         return
         #else
-        guard MTLCreateSystemDefaultDevice() != nil else { fail("No hay una GPU Metal disponible."); return }
+        guard MTLCreateSystemDefaultDevice() != nil else { fail("A Metal-capable GPU is required."); return }
         guard iterations > 0, iterations <= Int(Int32.max), downscale.isFinite, downscale >= 1 else {
-            fail("Parámetros inválidos: usa pasos positivos y un factor de reducción igual o mayor que 1."); return
+            fail("Invalid parameters: use positive steps and a reduction factor equal to or greater than 1."); return
         }
         guard let library = Bundle.main.url(forResource: "msplat-ios", withExtension: "metallib") else {
-            fail("Falta msplat-ios.metallib en los recursos de la app."); return
+            fail("Msplat-ios.metallib is missing in the app resources."); return
         }
         let session: GaussianRecoverySession
         let folder: URL
@@ -117,13 +117,13 @@ final class GaussianTrainerService: ObservableObject {
                     try FileManager.default.copyItem(at: resumeURL, to: owned)
                 }
                 safeResumeURL = owned
-            } catch { fail("No se pudo conservar el checkpoint: \(error.localizedDescription)"); return }
+            } catch { fail("Couldn’t preserve the checkpoint: \(error.localizedDescription)"); return }
         }
         workspace = folder
         datasetPath = datasetURL.standardizedFileURL.path
         exportRequested = continuingExport
         do { try GaussianRunIntention.save(.running, exportRequested: exportRequested, to: folder) }
-        catch { fail("No se pudo registrar la ejecución: \(error.localizedDescription)"); return }
+        catch { fail("Cannot record execution: \(error.localizedDescription)"); return }
         desiredIntent = .running; systemReleaseRequested = false
         let token = UUID(); jobID = token
         let control = GaussianTrainingControl(active: UIApplication.shared.applicationState == .active, engineJobID: token)
@@ -134,7 +134,7 @@ final class GaussianTrainerService: ObservableObject {
         phase = .running; result = nil; pauseRequested = false
         pauseSession = GaussianSessionPauseState(); pauseCause = nil; memoryWarningCount = 0; waitingForEngine = false
         updateIdleTimer()
-        message = "Optimizando posición, escala, rotación, opacidad y armónicos esféricos en Metal."
+        message = "Optimizing splat positions, scales, rotations, opacities, and spherical harmonics with Metal."
         let policy = MobileProcessingPolicy(mode: .continuous) { [weak self] snapshot in
             Task { @MainActor in self?.receiveEnergyState(snapshot, token: token) }
         }
@@ -157,11 +157,11 @@ final class GaussianTrainerService: ObservableObject {
                 })
             guard self.jobID == token else {
                 GaussianEngineGate.shared.interrupt(jobID: token)
-                ProcessingActivityCoordinator.shared.finish(id: token, success: false, status: "Sesión reemplazada")
+                ProcessingActivityCoordinator.shared.finish(id: token, success: false, status: "Session replaced")
                 return
             }
             self.executionLease = lease; self.activityID = token
-            self.executionNotice = lease.backgroundReason + " Al volver continúa automáticamente."
+            self.executionNotice = lease.backgroundReason + " Upon return it continues automatically."
             self.setApplicationActive(UIApplication.shared.applicationState == .active)
             self.updateActivity()
             let worker = Task.detached(priority: .userInitiated) { [weak self] in
@@ -250,7 +250,7 @@ final class GaussianTrainerService: ObservableObject {
                             }
                             checkpointEligible = true
                             if Int(stats.iteration) >= iterations && control.action() != .export {
-                                throw GaussianTrainingError.engine("El checkpoint ya alcanzó \(stats.iteration) pasos. Elige un objetivo superior o guarda la exportación existente.")
+                                throw GaussianTrainingError.engine("Checkpoint has already reached \(stats.iteration) steps. Choose a higher target or save the existing export.")
                             }
                             _ = try energyBoundary()
                             continue // Re-check lifecycle immediately after initialization/resume.
@@ -296,7 +296,7 @@ final class GaussianTrainerService: ObservableObject {
                         "mobileResourcePausePolicy": "continuous-no-memory-or-thermal-pause",
                         "mobileMeasuredWorkSeconds": policy.snapshot.measuredWorkSeconds,
                         "mobileRestSeconds": policy.snapshot.restSeconds,
-                        "note": "Entrenamiento fotométrico local. Visor PLY conserva SH3; .splat complementario conserva color base SH0. No certifica dimensiones."
+                        "note": "Local photometric training. PLY visor retains SH3; complementary .splat retains base colour SH0. It does not certify dimensions."
                     ]
                     let metadataURL = folder.appendingPathComponent("gaussianas.json")
                     try JSONSerialization.data(withJSONObject: metadata, options: [.prettyPrinted, .sortedKeys]).write(to: metadataURL, options: .atomic)
@@ -315,12 +315,12 @@ final class GaussianTrainerService: ObservableObject {
                            forma_gaussian_stats(activeHandle, &savedStats, &checkpointError, checkpointError.count) {
                             do {
                                 try GaussianRecovery.update(session: session, workspaceURL: folder, step: Int(savedStats.iteration), state: "interrupted")
-                                failure += " Se conservó un checkpoint recuperable."
-                            } catch { failure += " El checkpoint existe, pero falló su índice: \(error.localizedDescription)." }
+                                failure += " A recoverable checkpoint was retained."
+                            } catch { failure += " Checkpoint exists, but failed its index: \(error.localizedDescription)." }
                         } else if checkpointEligible {
-                            failure += " No se pudo guardar otro checkpoint: \(String(cString: checkpointError)). El anterior, si existía, se conserva."
+                            failure += " Could not save another checkpoint: \(String(cString: checkpointError)) . The previous checkpoint, if it existed, is preserved."
                         } else {
-                            failure += " Se conserva el checkpoint anterior, si existía; la inicialización no completó un estado nuevo."
+                            failure += " The previous checkpoint is retained, if any; initialization did not complete a new state."
                         }
                     }
                     releaseEngine()
@@ -352,7 +352,7 @@ final class GaussianTrainerService: ObservableObject {
             applicationActive: UIApplication.shared.applicationState == .active)
         switch pauseSession.resumeDecision(environment) {
         case .requiresForeground:
-            message = "Vuelve a Forma para continuar; el entrenamiento necesita GPU autorizada."
+            message = "Return to Forma to continue; training needs authorized GPU."
             updateActivity(); return
         case .notPaused:
             return
@@ -368,7 +368,7 @@ final class GaussianTrainerService: ObservableObject {
         }
         pauseSession.didResume(); pauseCause = nil
         phase = control?.action() == .export ? .exporting : .running
-        pauseRequested = false; message = phase == .exporting ? "Continuando exportación local." : "Continuando optimización local."
+        pauseRequested = false; message = phase == .exporting ? "Continuing local export." : "Continuing local optimization."
         updateIdleTimer()
         energyPolicy?.resetWorkClock()
         updateActivity()
@@ -377,7 +377,7 @@ final class GaussianTrainerService: ObservableObject {
     func stopAndExport() {
         guard (phase == .running || phase == .paused), !pauseRequested else { return }
         guard UIApplication.shared.applicationState == .active else {
-            message = "Vuelve a Forma para exportar con Metal; la firma actual no autoriza GPU en segundo plano."
+            message = "Returns to Forma to export with Metal; the current app signature does not authorize GPU in the background."
             updateActivity(); return
         }
         pauseSession.didResume(); pauseCause = nil
@@ -388,7 +388,7 @@ final class GaussianTrainerService: ObservableObject {
             return
         }
         if phase == .paused { control?.prepareEngineRequest() }
-        phase = .exporting; pauseRequested = false; message = "Terminando el paso actual y exportando el entrenamiento real."
+        phase = .exporting; pauseRequested = false; message = "Finishing the current step and exporting the actual training."
         control?.setApplicationActive(true)
         updateIdleTimer()
         control?.set(.export)
@@ -399,7 +399,7 @@ final class GaussianTrainerService: ObservableObject {
         guard phase == .running || phase == .paused || phase == .exporting else { return }
         persistIntent(.stopped)
         beginBackgroundCheckpoint(); control?.set(.cancel)
-        pauseRequested = true; message = "Conservando el checkpoint y liberando GPU…"
+        pauseRequested = true; message = "Keeping the checkpoint and releasing GPU…"
         updateActivity()
     }
 
@@ -434,7 +434,7 @@ final class GaussianTrainerService: ObservableObject {
         desiredIntent = intent
         guard let workspace else { return }
         do { try GaussianRunIntention.save(intent, exportRequested: exportRequested, to: workspace) }
-        catch { executionNotice = "No se pudo registrar el control para el siguiente arranque: \(error.localizedDescription)" }
+        catch { executionNotice = "Couldn’t save the control command for the next launch: \(error.localizedDescription)" }
     }
 
     func receiveMemoryWarning() {
@@ -457,7 +457,7 @@ final class GaussianTrainerService: ObservableObject {
 
     private func beginBackgroundCheckpoint() {
         guard backgroundTask == .invalid, phase == .running || phase == .exporting else { return }
-        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Guardar checkpoint Gaussian") { [weak self] in
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Save Checkpoint Gaussian") { [weak self] in
             Task { @MainActor in
                 self?.checkpointAllowanceExpired()
             }
@@ -474,7 +474,7 @@ final class GaussianTrainerService: ObservableObject {
 
     nonisolated private static func packagedResult(folder: URL, datasetURL: URL, steps: Int, splats: Int, downscale: Float, duration: TimeInterval) -> CaptureResult {
         var result = CaptureResult(mesh: nil, modelURL: folder.appendingPathComponent("gaussianas.ply"), mode: .lidar, duration: duration,
-                                   note: "Gaussian Splatting local · \(steps) pasos · \(splats) gaussianas. Visor PLY SH3; complemento SPLAT SH0. No es una malla ni una medida certificada.")
+                                   note: "Gaussian Splatting local · \(steps) steps · \(splats) Gaussians. PLY SH3 visor; SPLAT SH0 complement. It is not a mesh or a certified measurement.")
         result.cleanupDirectory = folder; result.modelPackageURL = folder; result.captureDatasetURL = datasetURL
         result.gaussianModelRelativePath = "gaussianas.ply"
         result.statistics = ["splats": Double(splats), "steps": Double(steps), "downscaleFactor": Double(downscale)]
@@ -505,7 +505,7 @@ final class GaussianTrainerService: ObservableObject {
     }
     private func receiveExporting(token: UUID) {
         guard jobID == token else { return }
-        phase = .exporting; message = "Escribiendo PLY, SPLAT y checkpoint."
+        phase = .exporting; message = "Writing PLY, SPLAT and checkpoint."
         updateActivity()
     }
     private func receiveResult(_ result: CaptureResult, checkpoint: URL, token: UUID) {
@@ -514,9 +514,9 @@ final class GaussianTrainerService: ObservableObject {
         persistIntent(.completed)
         pauseCause = nil
         endBackgroundCheckpoint()
-        message = "Entrenamiento exportado. El visor PLY conserva SH3; SPLAT complementario guarda el color base SH0."
+        message = "Exported training. The PLY viewer retains SH3; complementary SPLAT saves the base colour SH0."
         pauseRequested = false
-        finishActivity(success: true, status: "Gaussianas exportadas; listas para guardar")
+        finishActivity(success: true, status: "Gaussians exported; ready to store")
     }
     private func receiveFailure(_ message: String, token: UUID) {
         guard jobID == token else { return }
@@ -528,14 +528,14 @@ final class GaussianTrainerService: ObservableObject {
         checkpointURL = FileManager.default.fileExists(atPath: checkpoint.path) ? checkpoint : nil
         phase = .settings; pauseRequested = false; waitingForEngine = false; endBackgroundCheckpoint()
         pauseCause = nil
-        message = "Estado conservado en las sesiones recuperables de la biblioteca."
-        finishActivity(success: false, status: "Trabajo detenido; estado conservado")
+        message = "State preserved in recoverable library sessions."
+        finishActivity(success: false, status: "Detained work; preserved status")
         if systemReleaseRequested {
             systemReleaseRequested = false
             if desiredIntent == .manuallyPaused {
                 pauseSession.requestPause(.manual); pauseSession.didPause()
                 pauseCause = .manual; phase = .paused
-                message = "Pausa solicitada. Estado conservado; pulsa Continuar cuando quieras."
+                message = "Pause requested. State preserved; press Continue whenever you want."
             }
             else { continueAfterSystemInterruption() }
         }
@@ -548,19 +548,19 @@ final class GaussianTrainerService: ObservableObject {
 
     private func receiveEnergyState(_ snapshot: MobileProcessingPolicy.Snapshot, token: UUID) {
         guard token == jobID, phase == .running || phase == .exporting else { return }
-        energyLabel = "Entrenamiento continuo · sin esperas programadas"
+        energyLabel = "Continuous training · no scheduled waits"
         updateActivity()
     }
     private func receiveEngineWait(token: UUID) {
         guard token == jobID, phase == .running || phase == .exporting, !pauseRequested else { return }
         waitingForEngine = true
-        message = "Esperando turno del motor Gaussian. La configuración y el avance se conservan."
+        message = "Waiting for Gaussian engine turn. Configuration and advance are preserved."
         updateActivity()
     }
     private func receiveEngineAcquired(token: UUID) {
         guard token == jobID, phase == .running || phase == .exporting, !pauseRequested else { return }
         waitingForEngine = false
-        message = "Preparando el motor para continuar el entrenamiento local."
+        message = "Preparing the engine to continue local training."
         updateActivity()
     }
 
@@ -604,9 +604,9 @@ struct GaussianSessionPauseState {
 
         var requestMessage: String {
             switch self {
-            case .manual: return "Pausa solicitada. Guardando checkpoint y liberando GPU…"
-            case .applicationInactive: return "Forma dejó de estar activa. Guardando checkpoint y liberando GPU…"
-            case .executionExpired: return "iOS terminó la autorización. Guardando checkpoint y liberando GPU…"
+            case .manual: return "Pause requested. Saving checkpoint and releasing GPU…"
+            case .applicationInactive: return "Forma ceased to be active. Saving checkpoint and releasing GPU…"
+            case .executionExpired: return "iOS finished the authorization. Saving checkpoint and releasing GPU…"
             }
         }
     }
@@ -644,14 +644,14 @@ struct GaussianSessionPauseState {
     mutating func didResume() { stage = .running; cause = nil }
 
     func confirmedMessage(hasCheckpoint: Bool) -> String {
-        let saved = hasCheckpoint ? "Checkpoint guardado y GPU liberada." : "GPU liberada; la inicialización no completó un checkpoint nuevo."
+        let saved = hasCheckpoint ? "Checkpoint saved and GPU released." : "GPU released; initialization did not complete a new checkpoint."
         switch cause {
         case .applicationInactive:
-            return "Forma dejó de estar activa. \(saved) Al volver a Forma continuará automáticamente."
+            return "Forma ceased to be active. \(saved) Upon returning to Forma will continue automatically."
         case .executionExpired:
-            return "iOS terminó la autorización de segundo plano. \(saved) Al volver a Forma continuará automáticamente."
+            return "iOS finished the background authorization. \(saved) Upon returning to Forma will continue automatically."
         case .manual, nil:
-            return "Pausa solicitada. \(saved) Pulsa Continuar cuando quieras."
+            return "Pause requested. \(saved) Press Continue whenever you want."
         }
     }
 }

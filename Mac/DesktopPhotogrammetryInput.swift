@@ -17,10 +17,10 @@ enum DesktopPhotogrammetryInput {
                         progress: @Sendable (Double) -> Void = { _ in }) throws -> Prepared {
         let fm = FileManager.default
         let manifest = try RGBDDatasetManifest.load(from: dataset)
-        guard !manifest.frames.isEmpty else { throw RGBDDatasetError.invalid("El manifiesto no contiene fotografías calibradas.") }
+        guard !manifest.frames.isEmpty else { throw RGBDDatasetError.invalid("The manifest contains no calibrated photographs.") }
         let frames = manifest.frames.sorted { $0.timestamp == $1.timestamp ? $0.id < $1.id : $0.timestamp < $1.timestamp }
         guard frames.allSatisfy({ $0.timestamp.isFinite }), Set(frames.map(\.id)).count == frames.count else {
-            throw RGBDDatasetError.invalid("El manifiesto contiene identificadores duplicados o tiempos inválidos.")
+            throw RGBDDatasetError.invalid("The manifest contains duplicate identifiers or invalid times.")
         }
         try fm.createDirectory(at: sessionDirectory, withIntermediateDirectories: true)
         let stage = sessionDirectory.appendingPathComponent(".input-\(UUID().uuidString)", isDirectory: true)
@@ -30,16 +30,16 @@ enum DesktopPhotogrammetryInput {
         var items: [Item] = []
         for (index, frame) in frames.enumerated() {
             try ProcessingControl.checkpoint()
-            guard ScanStore.safeRelativePath(frame.rgbFile) else { throw RGBDDatasetError.invalid("Ruta de fotografía inválida en el manifiesto.") }
+            guard ScanStore.safeRelativePath(frame.rgbFile) else { throw RGBDDatasetError.invalid("Invalid photography path in the manifest.") }
             let source = dataset.appendingPathComponent(frame.rgbFile)
             let values = try source.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
             let base = dataset.resolvingSymlinksInPath().standardizedFileURL.path + "/"
             guard values.isRegularFile == true, values.isSymbolicLink != true,
                   source.resolvingSymlinksInPath().standardizedFileURL.path.hasPrefix(base) else {
-                throw RGBDDatasetError.invalid("La fotografía referenciada no es un archivo original válido.")
+                throw RGBDDatasetError.invalid("The referenced photograph is not a valid original file.")
             }
             let ext = source.pathExtension.lowercased()
-            guard !ext.isEmpty, ext.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { throw RGBDDatasetError.invalid("Extensión de fotografía inválida.") }
+            guard !ext.isEmpty, ext.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { throw RGBDDatasetError.invalid("Invalid photo extension.") }
             let filename = String(format: "%08d", index) + "." + ext
             let output = stage.appendingPathComponent(filename)
             let cloned = source.withUnsafeFileSystemRepresentation { sourcePath in

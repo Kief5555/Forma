@@ -11,7 +11,7 @@ final class ScanStore: ObservableObject {
     @Published private(set) var isRecoveringPending = false
     @Published private(set) var pendingSaveCount = 0
     @Published private(set) var savingState = ProcessingControl.Snapshot(phase: .running, revision: 0)
-    @Published private(set) var savingStage = "Preparando archivos"
+    @Published private(set) var savingStage = "Preparing Files"
     @Published private(set) var savingCompletedBytes: Int64 = 0
     @Published private(set) var savingTotalBytes: Int64 = 0
     @Published private(set) var pendingCapture: CaptureResult?
@@ -34,14 +34,15 @@ final class ScanStore: ObservableObject {
     func reload() {
         do {
             try FileManager.default.createDirectory(at: baseURL, withIntermediateDirectories: true)
-            let folders = try FileManager.default.contentsOfDirectory(at: baseURL, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+            let folders = try FileManager.default.contentsOfDirectory(at: baseURL, includingPropertiesForKeys: nil)
+            let decoder = JSONDecoder()
             scans = folders.compactMap { folder in
-                guard let data = try? Data(contentsOf: folder.appendingPathComponent("captura.json")) else { return nil }
-                return try? JSONDecoder().decode(ScanRecord.self, from: data)
+                guard !folder.lastPathComponent.hasPrefix("."),
+                      let data = try? Data(contentsOf: folder.appendingPathComponent("captura.json")) else { return nil }
+                return try? decoder.decode(ScanRecord.self, from: data)
             }.sorted { $0.createdAt > $1.createdAt }
-        } catch { self.error = "No se pudo abrir la biblioteca: \(error.localizedDescription)" }
-        pendingSaveCount = ((try? FileManager.default.contentsOfDirectory(atPath: baseURL.path)) ?? [])
-            .filter { PendingScanRecovery.isStagingDirectoryName($0) }.count
+            pendingSaveCount = folders.filter { PendingScanRecovery.isStagingDirectoryName($0.lastPathComponent) }.count
+        } catch { self.error = "Could not open library: \(error.localizedDescription)" }
         if !scheduledPendingRecovery {
             scheduledPendingRecovery = true
             if pendingSaveCount > 0 { Task { [weak self] in await self?.recoverPendingSaves() } }
@@ -51,7 +52,7 @@ final class ScanStore: ObservableObject {
     func recoverPendingSaves() async {
         guard !isSaving else { return }
         isSaving = true; isRecoveringPending = true
-        savingStage = "Validando guardados pendientes"
+        savingStage = "Validating pending saves"
         savingCompletedBytes = 0; savingTotalBytes = 0
         let generation = UUID(); savingGeneration = generation
         savingState = .init(phase: .running, revision: 0)
@@ -83,10 +84,10 @@ final class ScanStore: ObservableObject {
                 control.cancel(); worker.cancel()
             })
             pendingSaveCount = report.remainingCount
-            if !report.failures.isEmpty { error = "Quedan guardados pendientes sin completar. Sus archivos se conservan. " + report.failures.prefix(2).joined(separator: " ") }
+            if !report.failures.isEmpty { error = "They are saved pending uncompleted. Your files are preserved. " + report.failures.prefix(2).joined(separator: " ") }
             reload()
         } catch {
-            self.error = error is CancellationError ? "Recuperación cancelada. Los archivos pendientes se conservan." : error.localizedDescription
+            self.error = error is CancellationError ? "Cancelled recovery. Pending files are preserved." : error.localizedDescription
         }
     }
 
@@ -154,7 +155,7 @@ final class ScanStore: ObservableObject {
               controlObserver: (@Sendable (ProcessingControl.Snapshot) -> Void)? = nil) async -> ScanRecord? {
         guard !isSaving else { return nil }
         guard pendingCapture == nil || pendingCapture?.id == result.id else {
-            error = "Hay una captura pendiente. Guárdala o descártala antes de iniciar otra."
+            error = "Save or discard the pending capture before starting another scan."
             return nil
         }
         error = nil
@@ -165,6 +166,7 @@ final class ScanStore: ObservableObject {
         let generation = UUID()
         savingGeneration = generation
         savingState = .init(phase: .running, revision: 0)
+        savingStage = "Preparing Files"
         savingCompletedBytes = 0; savingTotalBytes = 0
         let control = ProcessingControl { [weak self] state in
             controlObserver?(state)
@@ -206,8 +208,8 @@ final class ScanStore: ObservableObject {
             return record
         } catch {
             self.error = error is CancellationError
-                ? "Guardado cancelado. La captura y sus fuentes siguen pendientes; puedes reintentar."
-                : "No se pudo guardar: \(error.localizedDescription)"
+                ? "Saved cancelled. Capture and its sources are still pending; you can try again."
+                : "Could not save: \(error.localizedDescription)"
             return nil
         }
     }
@@ -215,7 +217,7 @@ final class ScanStore: ObservableObject {
     nonisolated private static func persist(_ result: CaptureResult, at base: URL,
                                            progress: (String, CooperativeFileIO.Progress) -> Void) throws -> ScanRecord {
         try ProcessingControl.checkpoint()
-        progress("Preparando geometría", .init(completedBytes: 0, totalBytes: 0))
+        progress("Preparing Geometry", .init(completedBytes: 0, totalBytes: 0))
         let id = UUID()
         let pending = base.appendingPathComponent(".pending-\(id.uuidString)", isDirectory: true)
         let destination = base.appendingPathComponent(id.uuidString, isDirectory: true)
@@ -234,26 +236,26 @@ final class ScanStore: ObservableObject {
         }
         if let package = result.modelPackageURL {
             let copied = pending.appendingPathComponent("modelo", isDirectory: true)
-            try CooperativeFileIO.copyDirectory(package, to: copied) { progress("Copiando modelo y texturas", $0) }
+            try CooperativeFileIO.copyDirectory(package, to: copied) { progress("Copying Model and Textures", $0) }
             if let model = result.modelURL {
                 let rootPath = package.standardizedFileURL.path + "/"
                 guard model.standardizedFileURL.path.hasPrefix(rootPath) else {
-                    throw RGBDDatasetError.invalid("El modelo principal no pertenece a su paquete de archivos.")
+                    throw RGBDDatasetError.invalid("The main model does not belong to your file pack.")
                 }
                 let relative = String(model.standardizedFileURL.path.dropFirst(rootPath.count))
-                guard Self.safeRelativePath(relative) else { throw RGBDDatasetError.invalid("Ruta del modelo no válida.") }
+                guard Self.safeRelativePath(relative) else { throw RGBDDatasetError.invalid("Invalid model path.") }
                 modelFile = "modelo/" + relative
             }
             if let relative = result.gaussianModelRelativePath {
-                guard Self.safeRelativePath(relative) else { throw RGBDDatasetError.invalid("Ruta Gaussian no válida.") }
+                guard Self.safeRelativePath(relative) else { throw RGBDDatasetError.invalid("Invalid Gaussian route.") }
                 gaussianFile = "modelo/" + relative
                 guard FileManager.default.fileExists(atPath: pending.appendingPathComponent(gaussianFile!).path) else {
-                    throw RGBDDatasetError.invalid("El paquete no contiene el modelo Gaussian anunciado.")
+                    throw RGBDDatasetError.invalid("The package does not contain the Gaussian model announced.")
                 }
                 modelFile = modelFile ?? gaussianFile
             }
             let archiveName = gaussianFile == nil ? "modelo-texturizado.zip" : "modelo-gaussian.zip"
-            try CooperativeFileIO.archiveDirectory(copied, to: pending.appendingPathComponent(archiveName)) { progress("Empaquetando modelo sin recomprimir fotografías", $0) }
+            try CooperativeFileIO.archiveDirectory(copied, to: pending.appendingPathComponent(archiveName)) { progress("Packaging model without recompressing photographs", $0) }
             exports.append(archiveName)
             // Gaussian interchange files are independently usable. OBJ+MTL textures travel together as ZIP.
             for file in try FileManager.default.contentsOfDirectory(at: copied, includingPropertiesForKeys: nil)
@@ -264,7 +266,7 @@ final class ScanStore: ObservableObject {
             let attributes = try FileManager.default.attributesOfItem(atPath: model.path)
             guard (attributes[.size] as? NSNumber)?.int64Value ?? 0 > 0 else { throw MeshExportError.empty }
             let name = "modelo.\(model.pathExtension.lowercased())"
-            try CooperativeFileIO.copyFile(model, to: pending.appendingPathComponent(name)) { progress("Copiando modelo", $0) }
+            try CooperativeFileIO.copyFile(model, to: pending.appendingPathComponent(name)) { progress("Copying Model", $0) }
             exports.append(name)
             modelFile = name
         }
@@ -275,7 +277,7 @@ final class ScanStore: ObservableObject {
         }
         if let dataset = result.captureDatasetURL {
             let destination = pending.appendingPathComponent("fuentes", isDirectory: true)
-            try CooperativeFileIO.copyDirectory(dataset, to: destination) { progress("Conservando fotografías y calibración", $0) }
+            try CooperativeFileIO.copyDirectory(dataset, to: destination) { progress("Keeping photographs and calibration", $0) }
             _ = try RGBDDatasetManifest.load(from: destination)
             datasetFolder = "fuentes"
         }
@@ -283,15 +285,15 @@ final class ScanStore: ObservableObject {
             let isDirectory = (try source.resourceValues(forKeys: [.isDirectoryKey])).isDirectory == true
             let name = "datos-\(index + 1)-\(source.lastPathComponent)\(isDirectory ? ".zip" : "")"
             if isDirectory {
-                try CooperativeFileIO.archiveDirectory(source, to: pending.appendingPathComponent(name)) { progress("Empaquetando archivos auxiliares", $0) }
+                try CooperativeFileIO.archiveDirectory(source, to: pending.appendingPathComponent(name)) { progress("Packaging auxiliary files", $0) }
             } else {
-                try CooperativeFileIO.copyFile(source, to: pending.appendingPathComponent(name)) { progress("Copiando archivos auxiliares", $0) }
+                try CooperativeFileIO.copyFile(source, to: pending.appendingPathComponent(name)) { progress("Copying auxiliary files", $0) }
             }
             exports.append(name)
         }
         let date = Date()
-        let refinement = result.sourceScanID == nil ? "" : " · Refinada"
-        let title = result.isDemo ? "Estudio de forma · Ejemplo" : "\(gaussianFile == nil ? result.mode.title : "Gaussian 3D")\(refinement) · \(date.formatted(date: .abbreviated, time: .shortened))"
+        let refinement = result.sourceScanID == nil ? "" : " · Refined"
+        let title = result.isDemo ? "Forma Sample Model" : "\(gaussianFile == nil ? result.mode.title : "Gaussian 3D")\(refinement) · \(date.formatted(date: .abbreviated, time: .shortened))"
         var record = ScanRecord(id: id, name: title, mode: result.mode, createdAt: date,
             vertexCount: result.mesh?.vertexCount ?? result.modelGeometryCounts?.vertexCount ?? 0,
             faceCount: result.mesh?.faceCount ?? result.modelGeometryCounts?.faceCount ?? 0,
@@ -312,9 +314,9 @@ final class ScanStore: ObservableObject {
             "durationSeconds": result.duration, "note": result.note,
             "boundsMeters": result.mesh.map { [$0.bounds.x, $0.bounds.y, $0.bounds.z] } ?? [],
             "meshSurfaceAreaSquareMeters": result.mesh?.surfaceArea as Any? ?? NSNull(),
-            "accuracy": "No certificada; validar contra medidas de referencia.",
-            "stlUnits": "STL no codifica unidades; las coordenadas están en metros. Convertir a mm antes de imprimir.",
-            "meshTopology": "No se garantiza una malla cerrada ni apta para impresión sin reparar.",
+            "accuracy": "Not certified; validating against reference measures.",
+            "stlUnits": "STL does not encode units; coordinates are in meters. Convert to mm before printing.",
+            "meshTopology": "Inspect the mesh and repair any openings before 3D printing.",
             "statistics": result.statistics ?? [:],
             "representation": gaussianFile != nil ? "trained3DGaussianSplatting" :
                 (result.statistics?["texturedFaces"] ?? 0) > 0 ? "photographicallyTexturedMesh" :
@@ -328,12 +330,12 @@ final class ScanStore: ObservableObject {
         // URL enumeration may resolve /var or a library alias into a longer canonical
         // path. Enumerate relative names rather than slicing two different roots.
         guard let containedFiles = FileManager.default.enumerator(atPath: pending.path) else {
-            throw RGBDDatasetError.invalid("No se pudieron enumerar los archivos guardados para comprobar su integridad.")
+            throw RGBDDatasetError.invalid("Could not list the saved files to check their integrity.")
         }
         var filesToHash: [(String, URL, Int)] = []
         while let name = containedFiles.nextObject() as? String {
             try ProcessingControl.checkpoint()
-            guard Self.safeRelativePath(name) else { throw RGBDDatasetError.invalid("Ruta de integridad no válida.") }
+            guard Self.safeRelativePath(name) else { throw RGBDDatasetError.invalid("Invalid integrity path.") }
             let file = pending.appendingPathComponent(name)
             guard (try file.resourceValues(forKeys: [.isRegularFileKey])).isRegularFile == true else { continue }
             let bytes = (try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber)?.intValue ?? 0
@@ -343,7 +345,7 @@ final class ScanStore: ObservableObject {
         var hashed: Int64 = 0
         for (name, file, bytes) in filesToHash {
             let digest = try IntegrityManifest.digest(file) { count in
-                progress("Verificando integridad", .init(completedBytes: hashed + count, totalBytes: hashTotal))
+                progress("Checking Integrity", .init(completedBytes: hashed + count, totalBytes: hashTotal))
             }
             entries.append(.init(name: name, sha256: digest, bytes: bytes))
             hashed += Int64(bytes)
@@ -367,7 +369,7 @@ final class ScanStore: ObservableObject {
     }
 
     func exportDataset(_ scan: ScanRecord) async throws -> URL {
-        guard let source = datasetURL(for: scan) else { throw RGBDDatasetError.invalid("Esta captura no contiene datos RGB-D guardados.") }
+        guard let source = datasetURL(for: scan) else { throw RGBDDatasetError.invalid("This capture does not contain saved RGB-D data.") }
         let id = scan.id
         return try await Task.detached(priority: .userInitiated) {
             let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -447,7 +449,7 @@ final class ScanStore: ObservableObject {
         do {
             try FileManager.default.removeItem(at: directory(for: scan))
             scans.removeAll { $0.id == scan.id }
-        } catch { self.error = "No se pudo eliminar: \(error.localizedDescription)" }
+        } catch { self.error = "Couldn’t delete the scan: \(error.localizedDescription)" }
     }
 }
 

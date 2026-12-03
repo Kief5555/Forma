@@ -14,7 +14,7 @@ struct PhotogrammetryQualityOptions: Equatable, Sendable {
     }
 
     var summary: String {
-        "sensibilidad \(highSensitivity ? "alta" : "normal"), máscara \(objectMasking ? "activada" : "desactivada"), orden \(sequentialOrdering ? "secuencial" : "sin ordenar")"
+        "sensitivity \(highSensitivity ? "alta" : "normal"), mask \(objectMasking ? "activada" : "off"), order \(sequentialOrdering ? "sequential" : "unordered")"
     }
 
     var statistics: [String: Double] {

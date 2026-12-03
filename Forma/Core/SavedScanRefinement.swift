@@ -38,14 +38,14 @@ enum SavedScanRefinement {
             return try ProcessingControl.withControl(control) {
             try Task.checkCancellation()
             guard canRefine(scan: scan, directory: directory), let meshURL = originalMeshURL(scan: scan, directory: directory) else {
-                throw RGBDDatasetError.invalid("Esta captura no conserva una malla LiDAR reutilizable.")
+                throw RGBDDatasetError.invalid("This capture does not retain a reusable LiDAR mesh.")
             }
             let mesh = try JSONDecoder().decode(MeshSnapshot.self, from: Data(contentsOf: meshURL))
             try MeshExporter.validate(mesh)
             try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: false)
             let dataset = workspace.appendingPathComponent("dataset", isDirectory: true)
             if let source = scan.datasetDirectory {
-                guard ScanStore.safeRelativePath(source) else { throw RGBDDatasetError.invalid("Ruta de fuentes no válida.") }
+                guard ScanStore.safeRelativePath(source) else { throw RGBDDatasetError.invalid("Invalid source file path.") }
                 try CooperativeFileIO.copyDirectory(directory.appendingPathComponent(source), to: dataset)
                 let manifest = try RGBDDatasetManifest.load(from: dataset)
                 try Task.checkCancellation()
@@ -57,7 +57,7 @@ enum SavedScanRefinement {
             return (mesh, dataset, false)
             }
         }
-        progress("Preparando una versión nueva", 0)
+        progress("Preparing a new version", 0)
         let (mesh, dataset, hasPhotos) = try await withTaskCancellationHandler(operation: {
             try await copyWorker.value
         }, onCancel: { copyWorker.cancel(); control?.cancel() })
@@ -69,9 +69,9 @@ enum SavedScanRefinement {
         result.statistics?["refinedFromSavedCapture"] = 1
         if !hasPhotos {
             result.captureDatasetURL = nil
-            result.note = "Versión derivada de una captura anterior sin fotografías. La captura original sigue en tu biblioteca. No se ha generado textura ni detalle nuevo. " + result.note
+            result.note = "Version derived from a previous capture without photographs. The original capture is still in your library. No new texture or detail has been generated. " + result.note
         } else {
-            result.note = "Reprocesada con sus fotografías originales; la captura anterior sigue en tu biblioteca. " + result.note
+            result.note = "Reprocessed with their original photographs; the previous capture is still in your library. " + result.note
         }
         returnedWorkspace = true
         return result

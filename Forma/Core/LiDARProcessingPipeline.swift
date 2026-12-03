@@ -18,43 +18,45 @@ enum LiDARProcessingPipeline {
             if FileManager.default.fileExists(atPath: originalMeshURL.path) {
                 let stored = try JSONDecoder().decode(MeshSnapshot.self, from: Data(contentsOf: originalMeshURL))
                 guard stored.vertices == mesh.vertices, stored.triangles == mesh.triangles else {
-                    throw RGBDDatasetError.invalid("Las fuentes contienen otra malla original. Reprocesa desde esa malla para conservar su procedencia.")
+                    throw RGBDDatasetError.invalid("These source files belong to a different mesh. Reprocess the original mesh to preserve its provenance.")
                 }
             } else {
                 try JSONEncoder().encode(mesh).write(to: originalMeshURL, options: .atomic)
             }
-            progress("Uniendo bordes compatibles sin perder superficies", 0)
+            progress("Joining compatible edges", 0)
             var preparedMesh = mesh
             var continuityMetrics: [String: Double] = [:]
             var continuityNote = ""
             do {
-                let continuity = try MeshContinuity.process(mesh) { progress("Uniendo bordes compatibles", $0 * 0.08) }
+                let continuity = try MeshContinuity.process(mesh) { progress("Joining compatible edges", $0 * 0.08) }
                 preparedMesh = continuity.mesh
                 continuityMetrics = continuity.metrics.statistics
             } catch is CancellationError { throw CancellationError() }
             catch {
                 // Preserve raw ARKit geometry when conservative joining is inapplicable.
                 continuityMetrics["continuityKeptOriginal"] = 1
-                continuityNote = " Se conservó la malla original sin unir bordes: \(error.localizedDescription)"
+                continuityNote = " The original mesh was preserved without joining edges: \(error.localizedDescription)"
             }
             try ProcessingControl.checkpoint()
-            progress("Comprobando superficies planas sin alterar bordes", 0.1)
+            progress("Checking flat surfaces without altering edges", 0.1)
             let planar = try MeshPlanarDenoiser.process(preparedMesh, configuration: settings.planarConfiguration)
             preparedMesh = planar.mesh
             let modelDirectory = workspace.appendingPathComponent("ModeloTexturizado", isDirectory: true)
             if FileManager.default.fileExists(atPath: modelDirectory.path) { try FileManager.default.removeItem(at: modelDirectory) }
             try FileManager.default.createDirectory(at: modelDirectory, withIntermediateDirectories: true)
-            progress("Preparando fotografías y poses calibradas", 0.12)
-            if !manifest.frames.isEmpty { try COLMAPDatasetExporter.prepare(datasetDirectory: datasetDirectory, mesh: mesh) }
+            progress("Preparing calibrated photographs and poses", 0.12)
+            if !manifest.frames.isEmpty {
+                try COLMAPDatasetExporter.prepare(datasetDirectory: datasetDirectory, mesh: mesh, manifest: manifest)
+            }
             let baked = try LiDARTextureBaker.bake(mesh: preparedMesh, keyframes: manifest.frames,
                 datasetDirectory: datasetDirectory, outputDirectory: modelDirectory) { fraction in
-                    progress("Afinando fotografías y organizando texturas", 0.12 + 0.88 * fraction)
+                    progress("Baking photo textures", 0.12 + 0.88 * fraction)
                 }
             let observed = baked.texturedFaceCount
             let total = observed + baked.unobservedFaceCount
             let note = (manifest.frames.isEmpty
-                ? "Malla LiDAR sin fotografías. Se conserva material neutro y la malla original; no se añade textura, superficies ni detalle por subdivisión."
-                : "LiDAR con textura fotográfica multivista. \(observed.formatted()) de \(total.formatted()) caras tienen una observación válida; el resto conserva material neutro. \(baked.adjustedPhotoCount) fotografías con ajuste de exposición validado; \(baked.atlasMaterialCount) texturas de visualización, sin reducir píxeles de origen. Malla original, fotos y calibración guardadas. No se añaden superficies ni detalle por subdivisión.") + continuityNote + (settings.correctPlanarNoise ? " Corrección conservadora de planos solicitada; tolerancia \(settings.planarToleranceMeters * 1000) mm. Consulta las regiones aceptadas en el informe." : "")
+                ? "LiDAR mesh with neutral material. This capture has no photos."
+                : "Photos cover \(observed.formatted()) of \(total.formatted()) faces. Uncovered faces use a neutral material. Forma applied verified exposure corrections to \(baked.adjustedPhotoCount) photos and created \(baked.atlasMaterialCount) textures at native pixel density. The original mesh, photos, and calibration are saved.") + continuityNote + (settings.correctPlanarNoise ? " Planar noise correction used a tolerance of \(settings.planarToleranceMeters * 1000) mm. See the report for the accepted regions." : "")
             var result = CaptureResult(mesh: preparedMesh, modelURL: baked.objURL, auxiliaryURLs: [originalMeshURL], mode: mode, duration: duration,
                 note: note, cleanupDirectory: workspace)
             result.modelPackageURL = modelDirectory
@@ -107,7 +109,7 @@ enum LiDARProcessingPipeline {
             for (name, value) in manifest.captureMetrics ?? [:] where value.isFinite {
                 result.statistics?["capture_" + name] = value
             }
-            progress("Texturas y fuentes listas", 1)
+            progress("Textures and Source Files Ready", 1)
             return result
             }
         }

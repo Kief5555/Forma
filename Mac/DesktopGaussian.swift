@@ -32,7 +32,7 @@ struct DesktopGaussianLegacyRuntime {
         var identities: [FileIdentity]
     }
     struct InvalidRuntime: LocalizedError {
-        var errorDescription: String? { "No se pudo verificar la instalación que mantiene este entrenamiento. Sus archivos se conservan sin modificar." }
+        var errorDescription: String? { "Could not verify the installation that maintains this training. Your files are kept unchanged." }
     }
     private var cached: Verified?
 
@@ -141,7 +141,7 @@ final class DesktopGaussian: ObservableObject {
     }
     @Published private(set) var busy = false
     @Published private(set) var saving = false
-    @Published private(set) var state = "Gaussian Splatting local en Mac"
+    @Published private(set) var state = "Gaussian Splatting local on Mac"
     @Published private(set) var notice = ""
     @Published private(set) var progress = 0.0
     @Published private(set) var iteration = 0
@@ -200,7 +200,7 @@ final class DesktopGaussian: ObservableObject {
            existing.downscale.isFinite, existing.downscale >= 1,
            Self.isInside(URL(fileURLWithPath: existing.workspacePath), base) {
             configuration = existing; iterations = String(existing.targetIterations); downscale = String(existing.downscale)
-            phase = "preparing"; state = "Esperando el estado de la ejecución actual"
+            phase = "preparing"; state = "Waiting for the status of the current execution"
             inspectCurrentExecution()
         }
     }
@@ -216,7 +216,7 @@ final class DesktopGaussian: ObservableObject {
         } else if let configuration {
             let statusFile = URL(fileURLWithPath: configuration.workspacePath).appendingPathComponent("status.json")
             if FileManager.default.fileExists(atPath: statusFile.path) {
-                notice = "No se puede leer el estado del motor. Sus archivos y fuentes se conservan para revisión."; return
+                notice = "You cannot read the status of the engine. Your files and source files are preserved for revision."; return
             }
             guard !configuration.initiallyPaused else { return }
         }
@@ -232,12 +232,12 @@ final class DesktopGaussian: ObservableObject {
         }
         guard !workspaceIsLocked else { reportUnverifiedWorker(); return }
         guard !saving, canStart(), !library.isSaving, library.pendingCapture == nil else {
-            notice = "El trabajo queda disponible cuando se resuelva el procesamiento o guardado activo."; return
+            notice = "Work is available when processing or active storage is resolved."; return
         }
         guard let count = Int(iterations), count > 0, Int32(exactly: count) != nil,
               let reduction = Float(downscale.replacingOccurrences(of: ",", with: ".")),
               reduction.isFinite, reduction >= 1 else {
-            notice = "Introduce iteraciones enteras positivas y un factor de resolución ≥ 1."; return
+            notice = "Introduces positive whole iterations and a resolution factor ≥ 1."; return
         }
         do {
             if isUserInitiated { try onControl?("resume") }
@@ -247,7 +247,7 @@ final class DesktopGaussian: ObservableObject {
             let sameInput = configuration?.datasetPath == dataset.path && configuration?.downscale == reduction &&
                 configuration?.datasetIndexSHA256 == indexHash
             if sameInput, let status, count <= status.iteration {
-                notice = "El checkpoint alcanzó \(status.iteration) pasos. Elige un objetivo superior o guarda su resultado."; return
+                notice = "Checkpoint reached \(status.iteration) steps. Choose a higher target or save your result."; return
             }
             let workspace = sameInput ? URL(fileURLWithPath: configuration!.workspacePath) :
                 base.appendingPathComponent("runs/\(UUID().uuidString)", isDirectory: true)
@@ -258,13 +258,13 @@ final class DesktopGaussian: ObservableObject {
                 targetIterations: count, downscale: reduction, resumePath: resume,
                 datasetIndexSHA256: indexHash, executionID: UUID(), executionStartedAt: Date().timeIntervalSince1970)
             status = nil; saved = nil; pendingResult = nil; publishingPath = nil; publicationAttempt = nil
-            phase = "preparing"; state = "Preparando la nueva ejecución Gaussian"; progress = 0; iteration = 0; splats = 0
+            phase = "preparing"; state = "Preparing the new Gaussian execution"; progress = 0; iteration = 0; splats = 0
             try writeConfiguration()
             launch(explicit: true)
         } catch {
             notice = error.localizedDescription
             if configuration?.executionStartedAt != nil, status == nil {
-                phase = "failed"; state = "No se pudo iniciar la ejecución actual"; setRunning(false)
+                phase = "failed"; state = "Could not start current execution"; setRunning(false)
             }
         }
     }
@@ -272,12 +272,12 @@ final class DesktopGaussian: ObservableObject {
     func command(_ action: String, isUserInitiated: Bool = true) {
         guard let configuration, ["pause", "resume", "checkpoint", "export", "cancel"].contains(action) else { return }
         if action == "resume", !canStart() {
-            notice = "El entrenamiento conserva su estado mientras termina el otro trabajo activo."; return
+            notice = "The training retains its status while finishing the other active work."; return
         }
         guard isWorkerAlive(revalidateLegacy: true) else {
             if workspaceIsLocked { reportUnverifiedWorker(); return }
             if action == "resume" { start(isUserInitiated: isUserInitiated) }
-            else { notice = "El proceso ya terminó. Se conserva el último checkpoint disponible." }
+            else { notice = "The process is over. The last checkpoint is still available." }
             return
         }
         do {
@@ -291,7 +291,7 @@ final class DesktopGaussian: ObservableObject {
                 "commandID": UUID().uuidString, "command": action], options: [.sortedKeys])
             bytes.append(10); try file.write(contentsOf: bytes); try file.synchronize()
             notice = ""; beginPolling()
-        } catch { notice = "No se pudo enviar el control: \(error.localizedDescription)" }
+        } catch { notice = "Could not send control: \(error.localizedDescription)" }
     }
 
     func showWorkspace() { NSWorkspace.shared.open(base) }
@@ -302,13 +302,13 @@ final class DesktopGaussian: ObservableObject {
         guard !workspaceIsLocked else { reportUnverifiedWorker(); return }
         guard #available(macOS 15, *), FileManager.default.isExecutableFile(atPath: helperURL.path),
               FileManager.default.fileExists(atPath: shadersURL.path) else {
-            notice = "Esta instalación necesita el motor Gaussian para Apple Silicon y macOS 15 o posterior."
-            phase = "failed"; state = "No se pudo iniciar la ejecución actual"; setRunning(false); return
+            notice = "This installation requires the Gaussian engine for Apple Silicon and macOS 15 or later."
+            phase = "failed"; state = "Could not start current execution"; setRunning(false); return
         }
         do {
             guard try Self.indexDigest(URL(fileURLWithPath: config.datasetPath)) == config.datasetIndexSHA256 else {
-                notice = "Las fuentes cambiaron. Crea otro entrenamiento para conservar su calibración."
-                phase = "failed"; state = "La ejecución actual no pudo verificar sus fuentes"; setRunning(false); return
+                notice = "Sources changed. Create another training to keep your calibration."
+                phase = "failed"; state = "Current execution could not verify its sources"; setRunning(false); return
             }
             let runtime = try runtimeVault.prepare(helperURL: helperURL, shadersURL: shadersURL)
             config.metallibPath = runtime.shadersURL.path; config.resumeOnLaunch = explicit
@@ -322,10 +322,10 @@ final class DesktopGaussian: ObservableObject {
             worker.standardInput = FileHandle.nullDevice
             worker.standardOutput = file; worker.standardError = file
             try worker.run(); process = worker
-            phase = "preparing"; state = "Preparando Gaussian en un proceso independiente…"; notice = ""
+            phase = "preparing"; state = "Preparing Gaussian in an independent process…"; notice = ""
             setRunning(true); beginPolling()
         } catch {
-            notice = error.localizedDescription; phase = "failed"; state = "No se pudo iniciar la ejecución actual"; setRunning(false)
+            notice = error.localizedDescription; phase = "failed"; state = "Could not start current execution"; setRunning(false)
         }
     }
 
@@ -382,7 +382,7 @@ final class DesktopGaussian: ObservableObject {
     }
 
     private func reportUnverifiedWorker() {
-        notice = "Hay un motor activo en esta carpeta cuya identidad no se pudo verificar. Se conservan su proceso, configuración y fuentes sin iniciar otro motor."
+        notice = "There is an active engine in this folder whose identity could not be verified. Its process, configuration and sources are preserved without starting another engine."
     }
 
     private func beginPolling() {
@@ -431,8 +431,8 @@ final class DesktopGaussian: ObservableObject {
         guard let latest = readCurrentStatus() else { return }
         if let process, latest.pid != process.processIdentifier {
             if !process.isRunning {
-                phase = "failed"; state = "El motor no pudo iniciar este intento"
-                notice = "Se conserva el resultado anterior. Revisa worker.log en la carpeta de entrenamiento."
+                phase = "failed"; state = "The engine couldn't start this attempt."
+                notice = "The above result is retained. Check worker.log in the training folder."
                 setRunning(false)
             }
             return
@@ -445,7 +445,7 @@ final class DesktopGaussian: ObservableObject {
         } else {
             setRunning(running || saving)
             if !running && !["cancelled", "failed", "paused", "pausing"].contains(latest.phase) {
-                state = "Trabajo interrumpido; checkpoint conservado"
+                state = "Work interrupted; checkpoint retained"
             }
         }
     }
@@ -486,18 +486,18 @@ final class DesktopGaussian: ObservableObject {
         if let existing {
             publicationAttempt = resultPath
             if saved?.id != existing.id { saved = existing; onSave(existing) }
-            state = "Gaussian guardado en la biblioteca"; return
+            state = "Gaussian saved in library"; return
         }
         guard !saving, publishingPath != resultPath else { return }
         guard !library.isSaving, library.pendingCapture == nil || library.pendingCapture?.id == previous?.captureID else {
-            notice = "Gaussian terminó. Su resultado se conserva mientras se resuelve el otro guardado."; return
+            notice = "Gaussian finished. Its result is preserved while the other saved is resolved."; return
         }
         let package = URL(fileURLWithPath: resultPath), model = package.appendingPathComponent("gaussianas.ply")
         guard FileManager.default.fileExists(atPath: model.path) else {
-            notice = "El motor informó un resultado, pero falta su PLY. El entrenamiento se conserva."; return
+            notice = "The engine reported a result, but its PLY is missing. The training is preserved."; return
         }
         var result = pendingResult ?? library.pendingCapture ?? CaptureResult(mesh: nil, modelURL: model, mode: .lidar,
-            duration: job.duration, note: "Gaussian Splatting local en Mac. \(status.iteration) pasos; \(status.splats) gaussianas. PLY SH3 y complemento SPLAT SH0; fuentes originales conservadas.")
+            duration: job.duration, note: "Gaussian Splatting local on Mac. \(status.iteration) steps; \(status.splats) Gaussians. PLY SH3 and add-on SPLAT SH0; original sources preserved.")
         result.modelPackageURL = package; result.gaussianModelRelativePath = "gaussianas.ply"
         result.sourceScanID = job.resultID
         result.statistics = ["splats": Double(status.splats), "steps": Double(status.iteration), "downscaleFactor": Double(status.downscale)]
@@ -518,10 +518,10 @@ final class DesktopGaussian: ObservableObject {
                 var committed = publication; committed.resultID = record.id
                 self.notice = ""
                 do { try JSONEncoder().encode(committed).write(to: publicationURL, options: .atomic) }
-                catch { self.notice = "El modelo está guardado; su marcador de publicación permitirá recuperarlo." }
+                catch { self.notice = "The model is saved; its publishing marker will allow it to be retrieved." }
                 self.saved = record; self.pendingResult = nil; self.onSave(record)
-                self.state = "Gaussian guardado en la biblioteca"
-            } else { self.notice = self.library.error ?? "Resultado conservado; puedes reintentar su guardado." }
+                self.state = "Gaussian saved in library"
+            } else { self.notice = self.library.error ?? "Result preserved; you can try to save it again." }
             self.saving = false; self.publishingPath = nil; self.setRunning(false)
         }
     }
@@ -540,10 +540,10 @@ struct DesktopGaussianView: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Gaussian Splatting en Mac").font(.title)
-            Text("Entrena con Metal en un proceso independiente. Cerrar esta ventana o usar otra app no detiene el trabajo; puedes volver a conectarte a su estado.")
+            Text("Gaussian Splatting on Mac").font(.title)
+            Text("Train with Metal in an independent process. Close this window or use another app does not stop the job; you can reconnect to its status.")
                 .foregroundStyle(.secondary)
-            Menu("Aplicar ajuste rápido") {
+            Menu("Apply quick adjustment") {
                 ForEach(GaussianTrainingPreset.allCases) { preset in
                     Button(preset.title) {
                         preset.apply(iterations: &controller.iterations, downscale: &controller.downscale,
@@ -554,36 +554,36 @@ struct DesktopGaussianView: View {
                 .accessibilityIdentifier("desktopGaussianQualityPresets")
             Text(GaussianTrainingPreset.explanation).font(.caption).foregroundStyle(.secondary)
             if controller.hasWorkspace {
-                Text("Los ajustes rápidos conservan el factor de resolución de esta ejecución; solo cambian el objetivo de pasos.")
+                Text("Quick settings retain the resolution factor of this execution; they only change the goal of steps.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             HStack {
-                TextField("Objetivo de iteraciones", text: $controller.iterations)
-                TextField("Factor de resolución", text: $controller.downscale)
+                TextField("Iteration objective", text: $controller.iterations)
+                TextField("Resolution factor", text: $controller.downscale)
             }.disabled(controller.busy || controller.saving)
-            Text("Factor 1 conserva la resolución capturada. Iteraciones editables, sin cuotas de gaussianas, fotografías o avisos de memoria.")
+            Text("Factor 1 retains the captured resolution. Editable iterations, without Gaussian quotas, photos or memory warnings.")
                 .font(.caption).foregroundStyle(.secondary)
             Text(controller.state).font(.headline)
             ProgressView(value: controller.progress)
-            Text("\(controller.iteration.formatted()) pasos · \(controller.splats.formatted()) gaussianas")
+            Text("\(controller.iteration.formatted()) steps · \(controller.splats.formatted()) Gaussians")
                 .font(.system(.body, design: .monospaced))
             if !controller.notice.isEmpty { Text(controller.notice).textSelection(.enabled) }
             HStack {
                 if controller.busy && !controller.saving {
-                    Button(controller.isPaused ? "Continuar" : "Pausar y guardar") {
+                    Button(controller.isPaused ? "Continue" : "Pause and Save") {
                         controller.command(controller.isPaused ? "resume" : "pause")
                     }
-                    Button("Guardar checkpoint") { controller.command("checkpoint") }
-                    Button("Terminar y exportar") { controller.command("export") }
-                    Button("Detener y conservar estado") { controller.command("cancel") }
+                    Button("Save Checkpoint") { controller.command("checkpoint") }
+                    Button("Finish and export") { controller.command("export") }
+                    Button("Stop and store state") { controller.command("cancel") }
                 } else if !controller.saving {
-                    Button("Entrenar / continuar") { controller.start() }.buttonStyle(.borderedProminent)
-                    if controller.phase == "completed", controller.saved == nil { Button("Guardar resultado") { controller.retrySave() } }
+                    Button("Train / Continue") { controller.start() }.buttonStyle(.borderedProminent)
+                    if controller.phase == "completed", controller.saved == nil { Button("Save Result") { controller.retrySave() } }
                 }
             }
             HStack {
-                Button("Mostrar carpeta de entrenamiento") { controller.showWorkspace() }.disabled(!controller.hasWorkspace)
-                Spacer(); Button("Cerrar ventana") { dismiss() }
+                Button("Show Training Folder") { controller.showWorkspace() }.disabled(!controller.hasWorkspace)
+                Spacer(); Button("Close Window") { dismiss() }
             }
         }.padding(28).frame(minWidth: 720, minHeight: 420)
             .onAppear { controller.resumeExisting() }

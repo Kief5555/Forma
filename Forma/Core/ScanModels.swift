@@ -5,13 +5,27 @@ enum ScanMode: String, Codable, CaseIterable, Identifiable {
     case lidar, object, room
     var id: String { rawValue }
     var title: String {
-        switch self { case .lidar: return "Espacios"; case .object: return "Objetos"; case .room: return "Planos" }
+        switch self { case .lidar: return "Spaces"; case .object: return "Objects"; case .room: return "Floor Plans" }
+    }
+    var captureAction: String {
+        switch self {
+        case .lidar: "Scan a Space"
+        case .object: "Scan an Object"
+        case .room: "Scan a Floor Plan"
+        }
+    }
+    var shortDescription: String {
+        switch self {
+        case .lidar: "LiDAR"
+        case .object: "Photos"
+        case .room: "RoomPlan"
+        }
     }
     var symbol: String {
         switch self { case .lidar: return "viewfinder"; case .object: return "cube.transparent"; case .room: return "square.split.bottomrightquarter" }
     }
     var subtitle: String {
-        switch self { case .lidar: return "LiDAR + textura fotográfica"; case .object: return "Fotogrametría local"; case .room: return "Habitaciones con RoomPlan" }
+        switch self { case .lidar: return "LiDAR with photo textures"; case .object: return "On-device photogrammetry"; case .room: return "Room layouts with RoomPlan" }
     }
 }
 

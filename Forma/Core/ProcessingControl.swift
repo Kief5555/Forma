@@ -11,7 +11,7 @@ final class ProcessingControl: @unchecked Sendable {
     }
     enum ControlError: LocalizedError {
         case mainThreadWait
-        var errorDescription: String? { "El procesamiento debe pausarse fuera del hilo de la interfaz." }
+        var errorDescription: String? { "Processing should be paused outside the interface thread." }
     }
 
     private let condition = NSCondition()
