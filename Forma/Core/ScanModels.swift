@@ -16,9 +16,16 @@ enum ScanMode: String, Codable, CaseIterable, Identifiable {
     }
     var shortDescription: String {
         switch self {
-        case .lidar: "LiDAR"
-        case .object: "Photos"
-        case .room: "RoomPlan"
+        case .lidar: "3D rooms and larger areas"
+        case .object: "Small items and parts"
+        case .room: "2D layout of walls and openings"
+        }
+    }
+    var captureTitle: String {
+        switch self {
+        case .lidar: "Space"
+        case .object: "Object"
+        case .room: "Floor Plan"
         }
     }
     var symbol: String {

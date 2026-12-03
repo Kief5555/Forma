@@ -8,6 +8,17 @@ import ImageIO
 /// File-format and SceneKit integration tests. These fixtures are authored geometry,
 /// never represented as sensor captures or accuracy evidence.
 final class MeasurementTests: XCTestCase {
+    func testKnownLengthCalibratesDistanceAndAreaInSelectedUnits() throws {
+        let scale = try XCTUnwrap(ModelMeasurement.calibration(measuredMeters: 0.25, actualMillimeters: 200))
+        XCTAssertEqual(scale, 0.8, accuracy: 0.000001)
+        let unit = ModelMeasurement.Unit.millimeters
+        XCTAssertEqual(try XCTUnwrap(unit.convert(0.25, scale: scale, area: false)), 200, accuracy: 0.000001)
+        XCTAssertEqual(try XCTUnwrap(unit.convert(0.0625, scale: scale, area: true)), 40_000, accuracy: 0.000001)
+        XCTAssertEqual(try XCTUnwrap(ModelMeasurement.Unit.inches.convert(0.254, scale: 1, area: false)), 10, accuracy: 0.000001)
+        XCTAssertNil(ModelMeasurement.calibration(measuredMeters: 0, actualMillimeters: 200))
+        XCTAssertNil(ModelMeasurement.calibration(measuredMeters: 0.25, actualMillimeters: .infinity))
+    }
+
     @MainActor
     func testTexturedOBJPreservesPhotographAndRestoresItAfterTextureToggle() async throws {
         let folder = try temporaryDirectory()

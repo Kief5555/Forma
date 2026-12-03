@@ -1,6 +1,60 @@
 import XCTest
 
 final class FormaUITests: XCTestCase {
+    func testDiagnosticsButtonOpensNativeShareSheet() {
+        let app = XCUIApplication()
+        app.launchEnvironment["FORMA_UI_TESTING"] = "1"
+        app.launch()
+        let device = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Device")).firstMatch
+        XCTAssertTrue(device.waitForExistence(timeout: 8))
+        device.tap()
+        let share = app.buttons["hardware-export-json"]
+        XCTAssertTrue(share.waitForExistence(timeout: 8))
+        share.tap()
+        let save = app.descendants(matching: .any).matching(identifier: "Save to Files").firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 8))
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Forma-diagnostics-share"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    func testObjectModeShowsLidGuideAndDirectMeasurementEntry() {
+        let app = XCUIApplication()
+        app.launchEnvironment["FORMA_UI_TESTING"] = "1"
+        app.launch()
+        XCTAssertTrue(app.buttons["startCapture"].waitForExistence(timeout: 10))
+        app.buttons["mode-object"].tap()
+        XCTAssertEqual(app.staticTexts["captureModeDescription"].label, "Small items and parts")
+        let objectGuide = app.buttons["objectLidGuide"]
+        XCTAssertTrue(objectGuide.isHittable)
+        objectGuide.tap()
+        let guide = app.navigationBars["Measure a Lid or Part"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 5))
+        guide.buttons["Done"].tap()
+
+        let sample = app.buttons["exploreDemo"]
+        for _ in 0..<5 where !sample.isHittable { app.swipeUp() }
+        XCTAssertTrue(sample.isHittable)
+        sample.tap()
+        let measure = app.buttons["measureInStudio"]
+        XCTAssertTrue(measure.waitForExistence(timeout: 12))
+        for _ in 0..<3 where !measure.isHittable { app.swipeUp() }
+        measure.tap()
+        XCTAssertTrue(app.staticTexts["studioMeasurementResult"].waitForExistence(timeout: 8))
+        let units = app.buttons["studioMeasurementUnit"]
+        XCTAssertTrue(units.waitForExistence(timeout: 5))
+        units.tap()
+        app.buttons["Millimeters"].tap()
+        XCTAssertTrue(app.staticTexts["studioMeasurementResult"].label.hasSuffix("mm"))
+
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Forma-measure-in-millimeters"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
     func testPrimaryCaptureControlSupportsLargestDynamicType() throws {
         let app = XCUIApplication()
         app.launchEnvironment["FORMA_UI_TESTING"] = "1"

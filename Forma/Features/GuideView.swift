@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct GuideView: View {
+    @State private var showingLidGuide = false
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -12,6 +14,8 @@ struct GuideView: View {
                     tip("Spaces", detail: "Move slowly and capture each surface from several angles. Maximum Quality uses 4K where available and adds high-resolution stills. Forma leaves surfaces without a usable photo neutral.", symbol: "viewfinder")
                     Divider()
                     tip("Objects", detail: "Use soft, even lighting and walk around a still object at several heights. A textured background helps keep tracking steady. Avoid glass, mirrors, and glossy surfaces.", symbol: "cube.transparent")
+                    Button("Measure a Lid or Part", systemImage: "ruler") { showingLidGuide = true }
+                        .padding(.bottom, 16)
                     Divider()
                     tip("Floor Plans", detail: "Follow RoomPlan’s prompts as you scan walls, doors, and windows. Forma saves the resulting model and RoomPlan data.", symbol: "square.split.bottomrightquarter")
                     Divider()
@@ -31,6 +35,7 @@ struct GuideView: View {
             .frame(maxWidth: .infinity)
         }
         .background(FormaStyle.background)
+        .sheet(isPresented: $showingLidGuide) { LidMeasurementGuide() }
     }
 
     private func tip(_ title: String, detail: String, symbol: String) -> some View {
@@ -41,5 +46,33 @@ struct GuideView: View {
             Text(detail).font(.subheadline).foregroundStyle(.secondary)
         }
         .padding(.vertical, 16)
+    }
+}
+
+struct LidMeasurementGuide: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Capture the Rim") {
+                    Text("Choose Object. Remove the lid and circle the container, including views from above.")
+                }
+                Section("Measure the Fit") {
+                    Text("Open the saved scan and tap Measure in 3D. Pick opposite points on the outer rim for a slip-over lid, or on the inner seat for an insert.")
+                    Text("Measure across the rim in two directions. You can calibrate the scale in millimeters using two marks a known distance apart.")
+                }
+                Section("Check Before Printing") {
+                    Text("Check the rim, lip depth, and clearance with calipers.")
+                }
+            }
+            .navigationTitle("Measure a Lid or Part")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
     }
 }

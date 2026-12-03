@@ -435,23 +435,23 @@ struct MeasurementPreview: UIViewRepresentable {
         }
 
         private func showInstructions() {
-            if !measuring { showStatus("Drag to rotate · Pinch to zoom" + (texturePreviewAdapted && showTexture ? "\n Display textures adapted to memory · Original export" : "")) }
-            else if let measurementError { showStatus(measurementError + "\n Use Reset to select another outline.") }
+            if !measuring { showStatus("Drag to rotate · Pinch to zoom" + (texturePreviewAdapted && showTexture ? "\n Using preview textures" : "")) }
+            else if let measurementError { showStatus(measurementError) }
             else if measureArea {
                 if selected.count < 3 {
-                    showStatus("Mark at least 3 corners in order on a flat surface. \n \(selected.count) points · You can rotate the model between points.")
+                    showStatus("Tap 3 or more points around a flat area.")
                 } else {
-                    showStatus("\(selected.count) points · Tap another corner to enlarge the contour. \n Estimated flat area of the model · Use Reset to start.")
+                    showStatus("\(selected.count) points · Tap to add a corner.")
                 }
             }
-            else if selected.isEmpty { showStatus("Tap two points on the surface. \n Drag to rotate · Estimated model measurement") }
-            else if selected.count == 1 { showStatus("First point marked. Tap the second point. \n You can rotate the model between both points.") }
-            else { showStatus("Straight line distance on the model. \n Tap to start another measurement · Uncertified accuracy") }
+            else if selected.isEmpty { showStatus("Tap two points on the surface.") }
+            else if selected.count == 1 { showStatus("Tap the second point.") }
+            else { showStatus("Tap to start another measurement.") }
         }
 
         private func showStatus(_ text: String) {
             statusLabel?.text = text
-            view?.accessibilityLabel = "Visor 3D. \(text)"
+            view?.accessibilityLabel = "3D viewer. \(text)"
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,

@@ -226,7 +226,7 @@ final class RGBDRecording {
         let started = ProcessInfo.processInfo.systemUptime
         try Task.checkCancellation()
         var record = frame.record
-        guard record.imageWidth > 0, record.imageHeight > 0,
+        guard record.timestamp.isFinite, record.imageWidth > 0, record.imageHeight > 0,
               record.imageWidth == CVPixelBufferGetWidth(frame.image), record.imageHeight == CVPixelBufferGetHeight(frame.image),
               record.intrinsics.count == 9, record.intrinsics.allSatisfy(\.isFinite),
               record.intrinsics[0] > 0, record.intrinsics[4] > 0,
@@ -244,7 +244,11 @@ final class RGBDRecording {
                   CVPixelBufferGetWidth(confidence) == record.depthWidth,
                   CVPixelBufferGetHeight(confidence) == record.depthHeight else { throw RecordingError.confidenceFormat }
         } else if record.confidenceFile != nil { throw RecordingError.confidenceFormat }
-        var acquisition = record.acquisitionMetrics ?? [:]
+        // ARKit may omit exposure information on a returned still. Keep unknown
+        // readings absent so one optional value cannot invalidate the photo.
+        record.exposureDuration = record.exposureDuration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+        record.exposureOffset = record.exposureOffset.flatMap { $0.isFinite ? $0 : nil }
+        var acquisition = (record.acquisitionMetrics ?? [:]).filter { $0.value.isFinite }
         var sensor = record.sensorMetadata ?? RGBDFrameSensorMetadata()
         sensor.image = RGBDImageMetadata(image: frame.image)
         record.sensorMetadata = sensor
@@ -253,7 +257,20 @@ final class RGBDRecording {
         acquisition["lumaAnalysisSeconds"] = ProcessInfo.processInfo.systemUptime - analysisStarted
         let imageURL = directory.appendingPathComponent(record.rgbFile)
         let temporaryImage = imageURL.appendingPathExtension("pending")
-        defer { try? FileManager.default.removeItem(at: temporaryImage) }
+        let manager = FileManager.default
+        var frameFiles: [URL] = []
+        var committed = false
+        defer {
+            try? manager.removeItem(at: temporaryImage)
+            if !committed {
+                for url in frameFiles { try? manager.removeItem(at: url) }
+            }
+        }
+        func writeFrameData(_ data: Data, to url: URL) throws {
+            guard !manager.fileExists(atPath: url.path) else { throw CocoaError(.fileWriteFileExists) }
+            try data.write(to: url, options: .atomic)
+            frameFiles.append(url)
+        }
         let context = RGBDImageEncoding.context
         let image = CIImage(cvPixelBuffer: frame.image).settingProperties([kCGImagePropertyOrientation as String: 1])
         let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
@@ -271,31 +288,41 @@ final class RGBDRecording {
         }
         acquisition["jpegEncodeAndWriteSeconds"] = ProcessInfo.processInfo.systemUptime - encodingStarted
         try Task.checkCancellation()
-        try FileManager.default.moveItem(at: temporaryImage, to: imageURL)
-        var sensorBytes = Double((try FileManager.default.attributesOfItem(atPath: imageURL.path)[.size] as? NSNumber)?.int64Value ?? 0)
+        try manager.moveItem(at: temporaryImage, to: imageURL)
+        frameFiles.append(imageURL)
+        var sensorBytes = Double((try manager.attributesOfItem(atPath: imageURL.path)[.size] as? NSNumber)?.int64Value ?? 0)
         acquisition["jpegFileBytes"] = sensorBytes
         let depthStarted = ProcessInfo.processInfo.systemUptime
         if let depth = frame.depth, let path = record.depthFile {
             let data = try tightlyPacked(depth, bytesPerPixel: 4)
-            try data.write(to: directory.appendingPathComponent(path), options: .atomic)
+            let url = directory.appendingPathComponent(path)
+            try writeFrameData(data, to: url)
             sensorBytes += Double(data.count)
         }
         if let confidence = frame.confidence, let path = record.confidenceFile {
             let data = try tightlyPacked(confidence, bytesPerPixel: 1)
-            try data.write(to: directory.appendingPathComponent(path), options: .atomic)
+            let url = directory.appendingPathComponent(path)
+            try writeFrameData(data, to: url)
             sensorBytes += Double(data.count)
         }
         acquisition["depthConfidenceWriteSeconds"] = ProcessInfo.processInfo.systemUptime - depthStarted
         record.acquisitionMetrics = acquisition
         let data = try JSONEncoder().encode(record)
-        try data.write(to: directory.appendingPathComponent("metadata/\(record.id).json"), options: .atomic)
+        let metadataURL = directory.appendingPathComponent("metadata/\(record.id).json")
+        try writeFrameData(data, to: metadataURL)
         let journal = directory.appendingPathComponent("frames.jsonl")
-        if !FileManager.default.fileExists(atPath: journal.path) { FileManager.default.createFile(atPath: journal.path, contents: nil) }
+        if !manager.fileExists(atPath: journal.path) { manager.createFile(atPath: journal.path, contents: nil) }
         let handle = try FileHandle(forWritingTo: journal)
         defer { try? handle.close() }
-        try handle.seekToEnd()
-        try handle.write(contentsOf: data + Data([0x0a]))
-        try handle.synchronize()
+        let previousEnd = try handle.seekToEnd()
+        do {
+            try handle.write(contentsOf: data + Data([0x0a]))
+            try handle.synchronize()
+        } catch {
+            try? handle.truncate(atOffset: previousEnd)
+            throw error
+        }
+        committed = true
         return RGBDWrittenFrame(record: record, commitSeconds: ProcessInfo.processInfo.systemUptime - started, sensorBytes: sensorBytes)
     }
 

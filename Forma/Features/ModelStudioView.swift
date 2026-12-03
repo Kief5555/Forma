@@ -10,6 +10,7 @@ struct ModelStudioView: View {
     let captureDatasetURL: URL?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var appearance: StudioAppearance
     @State private var textureMode: MeshPreviewTextureMode = .lightweight
     @State private var viewpoint: PreviewViewpoint = .perspective
@@ -18,17 +19,26 @@ struct ModelStudioView: View {
     @State private var measurementMode: StudioMeasurementMode = .distance
     @State private var distance: Float?
     @State private var area: Float?
+    @State private var measurementUnit: ModelMeasurement.Unit
+    @State private var calibrating = false
+    @State private var actualLength = ""
+    @AppStorage private var measurementScale: Double
     @State private var showPerformance = false
     @State private var performance: ViewerPerformanceSnapshot?
     @AppStorage("viewerAntialiasingSamples") private var antialiasingSamples = PreviewAntialiasing.sharp.rawValue
 
-    init(modelURL: URL, isGaussian: Bool, hasTexture: Bool, isDemo: Bool = false, captureDatasetURL: URL? = nil) {
+    init(modelURL: URL, scanID: UUID, mode: ScanMode, isGaussian: Bool, hasTexture: Bool,
+         isDemo: Bool = false, captureDatasetURL: URL? = nil, startsMeasuring: Bool = false) {
         self.modelURL = modelURL
         self.isGaussian = isGaussian
         self.hasTexture = hasTexture
         self.isDemo = isDemo
         self.captureDatasetURL = captureDatasetURL
         _appearance = State(initialValue: hasTexture ? .texture : .solid)
+        _measuring = State(initialValue: startsMeasuring)
+        _viewpoint = State(initialValue: startsMeasuring && mode == .object ? .top : .perspective)
+        _measurementUnit = State(initialValue: mode == .object ? .millimeters : .meters)
+        _measurementScale = AppStorage(wrappedValue: 1, ModelMeasurement.scaleKey(for: scanID))
     }
 
     var body: some View {
@@ -44,6 +54,9 @@ struct ModelStudioView: View {
                     if landscape {
                         ScrollView { controls }
                             .frame(width: min(330, geometry.size.width * 0.38))
+                    } else if textSize.isAccessibilitySize {
+                        ScrollView { controls }
+                            .frame(maxHeight: geometry.size.height * 0.56)
                     } else {
                         controls
                     }
@@ -54,6 +67,7 @@ struct ModelStudioView: View {
         .foregroundStyle(FormaStyle.cream)
         .preferredColorScheme(.dark)
         .statusBarHidden(false)
+        .sheet(isPresented: $calibrating) { calibrationSheet }
     }
 
     private var framedRenderer: some View {
@@ -270,40 +284,92 @@ struct ModelStudioView: View {
                 area = nil
             }
 
-            HStack(spacing: 12) {
+            let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 12))
+            layout {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(measurementText)
-                        .font(.system(size: 21, weight: .medium, design: .monospaced))
+                        .font(.system(.title3, design: .monospaced, weight: .medium))
                         .foregroundStyle(FormaStyle.accent)
                         .accessibilityIdentifier("studioMeasurementResult")
-                    Text(measurementMode == .area ? "Mark corners in order on the same plane." : "Touch two points on the surface.")
-                        .font(.system(size: 11))
+                    Text(measurementScale == 1 ? "Model estimate" : "Calibrated estimate")
+                        .font(.caption)
                         .foregroundStyle(FormaStyle.muted)
                 }
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Button { resetRenderer() } label: {
                     Label("Reset", systemImage: "arrow.counterclockwise")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.footnote.weight(.medium))
                         .frame(minWidth: 66, minHeight: 44)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Redo measurement and recenter model")
                 .accessibilityIdentifier("studioResetMeasurement")
             }
-            Text("Model estimate in meters. Accuracy depends on capture.")
-                .font(.system(size: 10))
-                .foregroundStyle(FormaStyle.muted)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            layout {
+                Picker("Units", selection: $measurementUnit) {
+                    ForEach(ModelMeasurement.Unit.allCases) { unit in
+                        Text(unit.title).tag(unit)
+                    }
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("studioMeasurementUnit")
+                Spacer(minLength: 0)
+                Menu {
+                    Button("Set Known Length…") { actualLength = ""; calibrating = true }
+                        .disabled(distance == nil || measurementMode != .distance)
+                    if measurementScale != 1 {
+                        Button("Reset Scale", role: .destructive) { measurementScale = 1 }
+                    }
+                } label: {
+                    Label("Scale", systemImage: "ruler")
+                }
+                .accessibilityIdentifier("studioMeasurementScale")
+            }
         }
         .padding(14)
         .background(FormaStyle.panel, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private var measurementText: String {
-        if measurementMode == .area {
-            return area.map { String(format: "%.3f m²", $0) } ?? "Area: — m²"
+        let measuringArea = measurementMode == .area
+        return measurementUnit.label(measuringArea ? area : distance, scale: measurementScale, area: measuringArea)
+    }
+
+    private var calibrationSheet: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Length in millimeters", text: $actualLength)
+                        .keyboardType(.decimalPad)
+                        .accessibilityIdentifier("calibrationLength")
+                } footer: {
+                    Text("Enter the actual distance between the two selected points.")
+                }
+            }
+            .navigationTitle("Calibrate Measurement")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { calibrating = false }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Apply") {
+                        if let pendingScale {
+                            measurementScale = pendingScale
+                            calibrating = false
+                        }
+                    }
+                    .disabled(pendingScale == nil)
+                }
+            }
         }
-        return distance.map { String(format: "%.3f m", $0) } ?? "Distance: — m"
+    }
+
+    private var pendingScale: Double? {
+        let input = actualLength.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let length = try? FloatingPointFormatStyle<Double>.number.parseStrategy.parse(input) else { return nil }
+        return ModelMeasurement.calibration(measuredMeters: distance, actualMillimeters: length)
     }
 
     private func controlButton(_ title: String, symbol: String, identifier: String,

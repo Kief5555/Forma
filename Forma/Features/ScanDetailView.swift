@@ -13,8 +13,10 @@ struct ScanDetailView: View {
     @State private var verifying = false
     @State private var measuring = false
     @State private var measuredDistance: Float?
+    @AppStorage private var measurementScale: Double
     @State private var showTexture = true
     @State private var expandedPreview = false
+    @State private var studioMeasuring = false
     @State private var training = false
     @State private var isDetailVisible = false
     @State private var generatedScan: ScanRecord?
@@ -27,6 +29,11 @@ struct ScanDetailView: View {
     @State private var localAI = false
     @State private var aiSaved: ScanRecord?
     @State private var sendAfterAI = false
+
+    init(scan: ScanRecord) {
+        self.scan = scan
+        _measurementScale = AppStorage(wrappedValue: 1, ModelMeasurement.scaleKey(for: scan.id))
+    }
 
     var body: some View {
         ZStack {
@@ -61,16 +68,9 @@ struct ScanDetailView: View {
                             MeasurementPreview(modelURL: url, measuring: measuring, wireframe: wireframe, showTexture: showTexture) { measuredDistance = $0 }
                                 .clipShape(RoundedRectangle(cornerRadius: 24))
                         }
-                        if measuring {
-                            Label("Tap Two Points", systemImage: "hand.tap")
-                                .font(.caption)
-                                .padding(10)
-                                .background(.regularMaterial, in: .capsule)
-                                .padding(12)
-                        }
                     }.frame(height: 330).accessibilityIdentifier("modelPreview")
                         .overlay(alignment: .topTrailing) {
-                            Button { expandedPreview = true } label: {
+                            Button { studioMeasuring = false; expandedPreview = true } label: {
                                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                                     .font(.headline)
                                     .frame(width: 44, height: 44)
@@ -79,6 +79,14 @@ struct ScanDetailView: View {
                                 .disabled(refinement.isRunning)
                         }
                     if scan.gaussianModelFile == nil {
+                        Button("Measure in 3D", systemImage: "ruler") {
+                            studioMeasuring = true
+                            expandedPreview = true
+                        }
+                        .buttonStyle(.glass)
+                        .controlSize(.large)
+                        .disabled(refinement.isRunning || scan.modelFile == nil)
+                        .accessibilityIdentifier("measureInStudio")
                         if (scan.statistics?["texturedFaces"] ?? 0) > 0 || scan.mode == .object {
                             Toggle(isOn: $showTexture) {
                                 Label("Show photographic texture", systemImage: "photo.on.rectangle.angled").font(.subheadline)
@@ -93,11 +101,11 @@ struct ScanDetailView: View {
                     }
                     if measuring {
                         VStack(alignment: .leading, spacing: 7) {
-                            Text(measuredDistance.map { String(format: "%.3f m", $0) } ?? "Tap two points on the surface")
+                            let unit: ModelMeasurement.Unit = scan.mode == .object ? .millimeters : .meters
+                            Text(unit.label(measuredDistance, scale: measurementScale))
                                 .font(.system(size: 23, weight: .medium, design: .monospaced)).foregroundStyle(FormaStyle.accent)
                                 .accessibilityIdentifier("measurementResult")
-                            Text("Estimated distance over model. A third touch starts another measurement. Decimals do not indicate certified accuracy.")
-                                .font(.system(size: 11)).foregroundStyle(FormaStyle.muted)
+                            Text("Model estimate").font(.caption).foregroundStyle(FormaStyle.muted)
                         }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
                             .background(FormaStyle.panel, in: RoundedRectangle(cornerRadius: 15))
                     }
@@ -301,9 +309,10 @@ struct ScanDetailView: View {
             .sheet(isPresented: Binding(get: { !sharingSources.isEmpty }, set: { if !$0 { sharingSources = [] } })) { ActivitySheet(items: sharingSources) }
             .fullScreenCover(isPresented: $expandedPreview) {
                 if let url = store.gaussianURL(for: scan) ?? store.modelURL(for: scan) {
-                    ModelStudioView(modelURL: url, isGaussian: scan.gaussianModelFile != nil,
+                    ModelStudioView(modelURL: url, scanID: scan.id, mode: scan.mode, isGaussian: scan.gaussianModelFile != nil,
                                     hasTexture: (scan.statistics?["texturedFaces"] ?? 0) > 0 || scan.mode == .object,
-                                    isDemo: scan.isDemo, captureDatasetURL: store.datasetURL(for: scan))
+                                    isDemo: scan.isDemo, captureDatasetURL: store.datasetURL(for: scan),
+                                    startsMeasuring: studioMeasuring)
                 }
             }
             .fullScreenCover(isPresented: $training) {

@@ -9,114 +9,66 @@ struct RoomScanView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var controller: RoomScanController
-    private let accent = Color(red: 1, green: 0.36, blue: 0.18)
+    @State private var showingSettings = false
 
     init(onComplete: @escaping (CaptureResult) -> Void) {
         _controller = StateObject(wrappedValue: RoomScanController(onComplete: onComplete))
     }
 
     var body: some View {
-        ZStack {
-            Color(red: 0.063, green: 0.067, blue: 0.075).ignoresSafeArea()
-            if controller.cameraAvailable {
-                RoomCaptureSurface(controller: controller).ignoresSafeArea()
-            }
+        CaptureCanvas(title: "Floor Plan", close: { controller.teardown(); dismiss() }) {
+            if controller.cameraAvailable { RoomCaptureSurface(controller: controller) }
             if controller.phase == .review, let scene = controller.reviewScene {
                 SceneView(scene: scene, options: [.allowsCameraControl, .autoenablesDefaultLighting])
-                    .ignoresSafeArea()
             }
-            VStack(spacing: 0) {
-                HStack {
-                    Button { controller.teardown(); dismiss() } label: {
-                        Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44)
-                    }.buttonStyle(.glass).buttonBorderShape(.circle).tint(.white)
-                    .accessibilityLabel("Close Room Capture")
-                    .accessibilityIdentifier("closeCapture")
-                    Spacer()
-                    Text("FLOOR PLAN").font(.caption.bold()).tracking(1.8)
-                    Spacer()
-                    Image(systemName: "square.split.bottomrightquarter")
-                        .frame(width: 44, height: 44).foregroundStyle(accent)
+        } tools: {
+            if controller.phase == .scanning || controller.phase == .review {
+                CaptureSettingsButton { showingSettings = true }
+            }
+        } controls: {
+            CapturePrompt(title: controller.phase.title, guidance: controller.message)
+            switch controller.phase {
+            case .preparing, .processing, .saving:
+                ProgressView()
+            case .scanning:
+                PrimaryButton(title: "Review Floor Plan", symbol: "stop.circle") { controller.finishCapture() }
+            case .review:
+                PrimaryButton(title: "Save Floor Plan", symbol: "square.and.arrow.down") { controller.save() }
+                Button("Rescan") { controller.restart() }
+                    .buttonStyle(.glass).controlSize(.large)
+            case .failed:
+                if controller.permissionDenied {
+                    PrimaryButton(title: "Open Camera Settings", symbol: "gear") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    }
+                } else if controller.cameraAvailable {
+                    PrimaryButton(title: "Rescan", symbol: "arrow.clockwise") { controller.restart() }
                 }
-                .padding()
-                Spacer()
-                statusPanel
             }
         }
-        .foregroundStyle(.white)
-        .preferredColorScheme(.dark)
+        .tint(FormaStyle.accent)
         .task { await controller.prepare() }
         .onDisappear { controller.teardown() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { controller.background() }
         }
-    }
-
-    private var statusPanel: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 12) {
-                Image(systemName: controller.phase.symbol).foregroundStyle(accent).font(.title2)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(controller.phase.title).font(.title3.bold())
-                    Text(controller.message).font(.subheadline).foregroundStyle(.white.opacity(0.72))
-                }
-            }
-            if controller.phase == .scanning || controller.phase == .review {
-                HStack(spacing: 24) {
-                    metric("Walls", value: controller.wallCount)
-                    metric("Doors", value: controller.doorCount)
-                    metric("Windows", value: controller.windowCount)
-                    Spacer(minLength: 0)
-                    TimelineView(.periodic(from: .now, by: 1)) { _ in
-                        Text(controller.elapsedText).font(.system(.headline, design: .monospaced))
+        .sheet(isPresented: $showingSettings) {
+            CaptureSettingsSheet {
+                if controller.phase == .scanning {
+                    Section {
+                        Toggle("Refine Detected Objects", isOn: $controller.beautifyObjects)
+                            .accessibilityIdentifier("roomBeautifyObjects")
+                    } footer: {
+                        Text("Adjusts the shape of detected furniture.")
                     }
                 }
-            }
-            switch controller.phase {
-            case .preparing, .processing, .saving:
-                ProgressView().tint(accent).frame(maxWidth: .infinity)
-            case .scanning:
-                Toggle("Refine object appearance", isOn: $controller.beautifyObjects)
-                    .accessibilityIdentifier("roomBeautifyObjects")
-                Text("RoomPlan adjusts the shape of the detected objects. It does not increase wall resolution or guarantee more accurate measurements. Disable it to preserve the reconstruction without this adjustment.")
-                    .font(.caption).foregroundStyle(.white.opacity(0.6))
-                Button { controller.finishCapture() } label: {
-                    Label("Finish and review", systemImage: "stop.circle.fill")
-                        .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 15)
-                }.buttonStyle(.borderedProminent).tint(accent)
-            case .review:
-                HStack {
-                    Button("Rescan") { controller.restart() }
-                        .buttonStyle(.bordered).tint(.white)
-                    Button { controller.save() } label: {
-                        Label("Save Floor Plan", systemImage: "square.and.arrow.down")
-                            .frame(maxWidth: .infinity)
-                    }.buttonStyle(.borderedProminent).tint(accent)
-                }
-                Text("USDZ + RoomPlan data + original source + JSON report + SVG projection. Measurements are device estimates.")
-                    .font(.caption).foregroundStyle(.white.opacity(0.6))
-            case .failed:
-                if controller.permissionDenied {
-                    Button("Open Camera Settings") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                    }.buttonStyle(.borderedProminent).tint(accent)
-                } else if controller.cameraAvailable {
-                    Button("Rescan") { controller.restart() }
-                        .buttonStyle(.borderedProminent).tint(accent)
+                Section("Detected Surfaces") {
+                    LabeledContent("Walls", value: controller.wallCount.formatted())
+                    LabeledContent("Doors", value: controller.doorCount.formatted())
+                    LabeledContent("Windows", value: controller.windowCount.formatted())
+                    LabeledContent("Duration", value: controller.elapsedText)
                 }
             }
-            Text("Local processing · No account or capture limit")
-                .font(.caption2).foregroundStyle(.white.opacity(0.48))
-        }
-        .padding(22)
-        .background(.black.opacity(0.88), in: RoundedRectangle(cornerRadius: 26))
-        .padding()
-    }
-
-    private func metric(_ title: String, value: Int) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text("\(value)").font(.title2.bold()).monospacedDigit()
-            Text(title).font(.caption).foregroundStyle(.white.opacity(0.6))
         }
     }
 }
@@ -147,26 +99,18 @@ private final class RoomScanController: ObservableObject {
         case preparing, scanning, processing, review, saving, failed
         var title: String {
             switch self {
-            case .preparing: return "Preparing RoomPlan"
-            case .scanning: return "Go through the room"
-            case .processing: return "Processing your room"
+            case .preparing: return "Preparing Camera"
+            case .scanning: return "Scanning"
+            case .processing: return "Building Floor Plan"
             case .review: return "Review the Floor Plan"
             case .saving: return "Saving Files"
             case .failed: return "Couldn’t Create the Floor Plan"
             }
         }
-        var symbol: String {
-            switch self {
-            case .scanning: return "viewfinder"
-            case .review: return "checkmark.circle"
-            case .failed: return "exclamationmark.triangle"
-            default: return "square.split.bottomrightquarter"
-            }
-        }
     }
 
     @Published var phase: Phase = .preparing
-    @Published var message = "Checking the device and the camera permit."
+    @Published var message = ""
     @Published var cameraAvailable = false
     @Published var permissionDenied = false
     @Published var wallCount = 0
@@ -251,7 +195,7 @@ private final class RoomScanController: ObservableObject {
         startedAt = .now
         duration = 0
         phase = .scanning
-        message = "Move your iPhone slowly and cover walls, doors and windows."
+        message = "Walk slowly along the walls."
         delegate?.setProcessingEnabled(true)
         var configuration = RoomCaptureSession.Configuration()
         configuration.isCoachingEnabled = true
@@ -262,7 +206,7 @@ private final class RoomScanController: ObservableObject {
         guard phase == .scanning, let captureView else { return }
         duration = Date().timeIntervalSince(startedAt ?? .now)
         phase = .processing
-        message = "RoomPlan is calculating the structure. Do not close this screen."
+        message = "Keep Forma open while it builds the plan."
         captureView.captureSession.stop(pauseARSession: true)
         captureView.captureSession.arSession.pause()
     }
@@ -270,7 +214,7 @@ private final class RoomScanController: ObservableObject {
     func background() {
         if phase == .scanning {
             finishCapture()
-            message = "The capture stopped when you left the app. Check the result when you returned."
+            message = "Review what you captured."
         }
         captureView?.captureSession.arSession.pause()
     }
@@ -296,13 +240,13 @@ private final class RoomScanController: ObservableObject {
     func instruction(_ instruction: RoomCaptureSession.Instruction) {
         guard isVisible, phase == .scanning else { return }
         switch instruction {
-        case .moveCloseToWall: message = "Come closer to the wall to capture its details."
-        case .moveAwayFromWall: message = "Get away from the wall."
-        case .slowDown: message = "Move slower to keep track."
-        case .turnOnLight: message = "It takes more light to follow the room."
-        case .lowTexture: message = "Look for areas with texture and avoid completely smooth surfaces."
-        case .normal: message = "Continue through the walls and return to the slopes."
-        @unknown default: message = "Follow the capture signs."
+        case .moveCloseToWall: message = "Move closer to the wall."
+        case .moveAwayFromWall: message = "Step back from the wall."
+        case .slowDown: message = "Move more slowly."
+        case .turnOnLight: message = "Add more light."
+        case .lowTexture: message = "Aim at a textured area."
+        case .normal: message = "Keep following the walls."
+        @unknown default: message = "Follow the capture prompts."
         }
     }
 
@@ -338,7 +282,7 @@ private final class RoomScanController: ObservableObject {
                 self.doorCount = room.doors.count
                 self.windowCount = room.windows.count
                 self.phase = .review
-                self.message = refine ? "Check the result with refined objects. This version will be exported." : "Check the unrefined result of objects. This version will be exported."
+                self.message = "Review the detected layout before saving."
             } catch is CancellationError {
                 return
             } catch {

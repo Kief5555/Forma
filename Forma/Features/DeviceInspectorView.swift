@@ -1,11 +1,9 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct DeviceInspectorView: View {
     @EnvironmentObject private var store: ScanStore
     @State private var report: DeviceHardwareReport?
-    @State private var exportDocument: HardwareReportDocument?
-    @State private var isExporting = false
+    @State private var diagnosticsShare: DiagnosticFile?
     @State private var exportError: String?
 
     private var diskFree: String {
@@ -22,30 +20,23 @@ struct DeviceInspectorView: View {
                     .accessibilityAddTraits(.isHeader)
                 if let report {
                     identity(report)
+                    PrimaryButton(title: "Share JSON Diagnostics", symbol: "square.and.arrow.up") {
+                        share(report)
+                    }
+                    .accessibilityIdentifier("hardware-export-json")
                     reconstruction(report)
                     cameras(report)
                     arFormats(report)
                     resources(report)
                     auxiliarySensors(report)
                     VStack(alignment: .leading, spacing: 12) {
-                        Button {
-                            do {
-                                exportDocument = HardwareReportDocument(data: try report.jsonData())
-                                isExporting = true
-                            } catch { exportError = error.localizedDescription }
-                        } label: {
-                            Label("Export JSON Diagnostics", systemImage: "square.and.arrow.up")
-                                .frame(maxWidth: .infinity).padding(.vertical, 12)
-                        }.buttonStyle(.bordered).tint(FormaStyle.accent).accessibilityIdentifier("hardware-export-json")
                         Button("Refresh Diagnostics") { self.report = DeviceHardwareReport.capture() }
-                            .font(.system(size: 12)).accessibilityIdentifier("hardware-refresh")
-                        Text("\(report.capturedAt.formatted(date: .abbreviated, time: .shortened)) query. The available memory can change later.")
-                            .font(.system(size: 11)).foregroundStyle(FormaStyle.muted)
+                            .accessibilityIdentifier("hardware-refresh")
+                        Text("Checked \(report.capturedAt.formatted(date: .abbreviated, time: .shortened))")
+                            .font(.footnote).foregroundStyle(.secondary)
                     }
-                    Text("This diagnosis consults capabilities without activating the camera, recording sensors or requesting permissions. The file does not include your name, serial number, unique identifiers, location or photos.")
-                        .font(.system(size: 12)).foregroundStyle(FormaStyle.muted).lineSpacing(5)
-                    Text("Each camera format lists the resolution and frame rate available for that configuration. The combination of cameras and formats varies by device.")
-                        .font(.system(size: 12)).foregroundStyle(FormaStyle.muted).lineSpacing(5)
+                    Text("The report contains device capabilities and app version. It excludes personal identifiers, location, and photos.")
+                        .font(.footnote).foregroundStyle(.secondary)
                     Text("FORMA / \(report.applicationVersion ?? "—") (\(report.applicationBuild ?? "—")) · METAL + RGB-D")
                         .font(.system(size: 9, design: .monospaced)).tracking(1).foregroundStyle(FormaStyle.muted)
                         .accessibilityIdentifier("hardware-app-version")
@@ -56,14 +47,21 @@ struct DeviceInspectorView: View {
             .frame(maxWidth: .infinity)
         }.background(FormaStyle.background)
             .task { if report == nil { report = DeviceHardwareReport.capture() } }
-            .fileExporter(isPresented: $isExporting, document: exportDocument, contentType: .json,
-                          defaultFilename: "Forma-Capabilities") { result in
-                if case .failure(let error) = result { exportError = error.localizedDescription }
+            .sheet(item: $diagnosticsShare) { file in
+                ActivitySheet(items: [file.url])
             }
             .alert("Couldn’t Export Diagnostics", isPresented: Binding(
                 get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
                 Button("OK", role: .cancel) { exportError = nil }
             } message: { Text(exportError ?? "") }
+    }
+
+    private func share(_ report: DeviceHardwareReport) {
+        do {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("Forma-Diagnostics.json")
+            try report.jsonData().write(to: url, options: .atomic)
+            diagnosticsShare = DiagnosticFile(url: url)
+        } catch { exportError = error.localizedDescription }
     }
     private func identity(_ report: DeviceHardwareReport) -> some View {
         VStack(spacing: 18) {
@@ -183,8 +181,8 @@ struct DeviceInspectorView: View {
                 capability("Merged movement", report.motion.fusedDeviceMotion)
                 capability("Relative Altitude", report.motion.relativeAltitude)
                 capability("Absolute Altitude", report.motion.absoluteAltitude)
-                capability("UWB · distancia precisa", report.nearby.preciseDistance)
-                capability("UWB · address", report.nearby.direction)
+                capability("UWB distance", report.nearby.preciseDistance)
+                capability("UWB direction", report.nearby.direction)
                 Text("Availability is consulted. Forma does not initiate measurements or request location for this diagnosis.")
                     .font(.caption2).foregroundStyle(FormaStyle.muted)
             }
@@ -226,13 +224,7 @@ struct DeviceInspectorView: View {
     }
 }
 
-private struct HardwareReportDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.json] }
-    var data: Data
-    init(data: Data) { self.data = data }
-    init(configuration: ReadConfiguration) throws {
-        guard let data = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
-        self.data = data
-    }
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
+private struct DiagnosticFile: Identifiable {
+    let url: URL
+    var id: URL { url }
 }

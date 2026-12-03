@@ -19,6 +19,7 @@ struct LibraryView: View {
     @State private var beginAfterSetup = false
     @State private var hybridDestination: HybridCaptureDestination?
     @State private var hybridDeliveryScan: ScanRecord?
+    @State private var showingLidGuide = false
 
     private var canStartCapture: Bool { store.pendingCapture == nil && !store.isSaving }
     private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -101,6 +102,9 @@ struct LibraryView: View {
         }
         .sheet(item: $hybridDeliveryScan) { scan in
             HybridDeliveryView(scan: scan, directory: store.directory(for: scan), initialDestination: hybridDestination)
+        }
+        .sheet(isPresented: $showingLidGuide) {
+            LidMeasurementGuide()
         }
         .onReceive(NotificationCenter.default.publisher(for: GaussianRecovery.sessionsDidChange).receive(on: RunLoop.main)) { _ in
             recoveryRevision &+= 1
@@ -246,6 +250,16 @@ struct LibraryView: View {
                     modeButton(mode)
                 }
             }
+            Text(selectedMode.shortDescription)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("captureModeDescription")
+            if selectedMode == .object {
+                Button("Measure a Lid or Part", systemImage: "ruler") { showingLidGuide = true }
+                    .font(.subheadline.weight(.medium))
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("objectLidGuide")
+            }
             PrimaryButton(title: selectedMode.captureAction, symbol: "viewfinder") {
                 if selectedMode == .lidar { choosingExecution = true }
                 else {
@@ -278,10 +292,10 @@ struct LibraryView: View {
                 Image(systemName: mode.symbol).font(.title3)
                     .foregroundStyle(selected ? FormaStyle.accent : .secondary)
                     .accessibilityHidden(true)
-                Text(mode.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                Text(mode.shortDescription).font(.caption).foregroundStyle(.secondary)
+                Text(mode.captureTitle).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 62, alignment: .leading)
             .padding(10)
             .background(selected ? FormaStyle.accent.opacity(0.12) : FormaStyle.panel, in: .rect(cornerRadius: 16))
             .overlay {
@@ -290,6 +304,7 @@ struct LibraryView: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityHint(mode.shortDescription)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("mode-\(mode.rawValue)")
     }

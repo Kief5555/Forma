@@ -14,26 +14,32 @@ struct ObjectScanView: View {
     @Environment(\.openURL) private var openURL
     @State private var scanner = ObjectScanner()
     @State private var showsFlipInstructions = false
-
-    private let accent = Color(red: 1, green: 0.36, blue: 0.18)
+    @State private var showingSettings = false
 
     var body: some View {
-        ZStack {
-            Color(red: 0.063, green: 0.067, blue: 0.075).ignoresSafeArea()
+        CaptureCanvas(title: "Object", close: { scanner.stop(); dismiss() }) {
             if let session = scanner.captureSession, scanner.phase == .capture {
                 ObjectCaptureView(session: session)
-                    .ignoresSafeArea()
-            } else {
-                statusIllustration
             }
-
-            VStack(spacing: 0) {
-                header
-                Spacer(minLength: 12)
-                controls
+        } tools: {
+            if scanner.phase == .capture || scanner.phase == .processingPaused {
+                if let count = scanner.captureSession?.numberOfShotsTaken, count > 0 {
+                    Text("\(count)").font(.caption.monospacedDigit())
+                        .accessibilityLabel("\(count) photos")
+                }
+                CaptureSettingsButton { showingSettings = true }
+                    .disabled(scanner.isCancelling)
             }
+        } controls: {
+            CapturePrompt(title: scanner.title, guidance: scanner.captureFeedback ?? scanner.notice ?? scanner.instructions)
+            switch scanner.phase {
+            case .preparing: ProgressView()
+            case .processing: ProgressView(scanner.processingStage, value: scanner.progress)
+            default: EmptyView()
+            }
+            actionButtons
         }
-        .preferredColorScheme(.dark)
+        .tint(FormaStyle.accent)
         .task { await scanner.start() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { scanner.enteredBackground() }
@@ -46,114 +52,23 @@ struct ObjectScanView: View {
             scanner.receivedMemoryWarning()
         }
         .onDisappear { scanner.stop() }
-        .alert("Capture the other side", isPresented: $showsFlipInstructions) {
+        .sheet(isPresented: $showingSettings) {
+            CaptureSettingsSheet {
+                Section {
+                    Toggle("High Sensitivity", isOn: $scanner.qualityOptions.highSensitivity)
+                    Toggle("Remove Background", isOn: $scanner.qualityOptions.objectMasking)
+                    Toggle("Use Capture Order", isOn: $scanner.qualityOptions.sequentialOrdering)
+                } footer: {
+                    Text("High sensitivity can help match fine details and takes longer. Mac processing offers more detail options.")
+                }
+            }
+        }
+        .alert("Capture the Other Side", isPresented: $showsFlipInstructions) {
             Button("Object Flipped") { scanner.beginFlippedPass() }
             Button("Cancel", role: .cancel) { scanner.cancelFlip() }
         } message: {
-            Text("The capture is paused. Turn the object carefully and re-point it. Do it only if it is rigid and can stay stable.")
+            Text("Turn the object over and frame it again. Keep it steady.")
         }
-    }
-
-    private var header: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "cube.transparent")
-                .foregroundStyle(accent)
-                .font(.title2)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Objects").font(.headline)
-                Text("Photogrammetry on your iPhone")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.7))
-            }
-            Spacer()
-            Button {
-                scanner.stop()
-                dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.headline)
-                    .frame(width: 44, height: 44)
-            }.buttonStyle(.glass).buttonBorderShape(.circle).tint(.white)
-            .accessibilityLabel("Close Object Capture")
-            .accessibilityIdentifier("closeCapture")
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
-        .background(.black.opacity(0.72))
-    }
-
-    private var statusIllustration: some View {
-        VStack(spacing: 22) {
-            Image(systemName: scanner.phase == .ready ? "checkmark.seal" : "cube.transparent")
-                .font(.system(size: 88, weight: .ultraLight))
-                .foregroundStyle(accent)
-                .accessibilityHidden(true)
-            if scanner.phase == .processing {
-                ProgressView(value: scanner.progress)
-                    .tint(accent)
-                    .frame(maxWidth: 240)
-                Text(scanner.progress.formatted(.percent.precision(.fractionLength(0))))
-                    .font(.system(.title2, design: .monospaced))
-                    .monospacedDigit()
-                Text(scanner.processingStage)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else if scanner.phase == .preparing {
-                ProgressView().tint(accent)
-            }
-        }
-        .padding(.bottom, 190)
-    }
-
-    private var controls: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(scanner.title)
-                    .font(.title2.weight(.semibold))
-                Spacer(minLength: 8)
-                if scanner.phase == .capture {
-                    Text("\(scanner.captureSession?.numberOfShotsTaken ?? 0) photos")
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(accent)
-                }
-            }
-            Text(scanner.instructions)
-                .font(.subheadline)
-                .foregroundStyle(.white.opacity(0.76))
-                .fixedSize(horizontal: false, vertical: true)
-
-            if let feedback = scanner.captureFeedback {
-                Label(feedback, systemImage: "viewfinder")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.yellow)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let notice = scanner.notice {
-                Label(notice, systemImage: "info.circle")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.7))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if scanner.phase == .capture || scanner.phase == .processingPaused {
-                DisclosureGroup("Local reconstruction adjustments") {
-                    Toggle("High sensitivity", isOn: $scanner.qualityOptions.highSensitivity)
-                    Toggle("Isolating object by mask", isOn: $scanner.qualityOptions.objectMasking)
-                    Toggle("Pictures in Capture Sequence", isOn: $scanner.qualityOptions.sequentialOrdering)
-                    Text("iPhone only offers Apple engine reduced detail. Full, Raw and custom budgets are available on Mac. High sensitivity searches for more correspondences and may need more resources; it does not guarantee greater accuracy. The mask excludes the background.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                .disabled(scanner.isCancelling)
-            }
-            actionButtons
-        }
-        .padding(20)
-        .background(.black.opacity(0.83), in: RoundedRectangle(cornerRadius: 26))
-        .overlay {
-            RoundedRectangle(cornerRadius: 26).stroke(.white.opacity(0.1), lineWidth: 1)
-        }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 12)
     }
 
     @ViewBuilder
@@ -162,37 +77,27 @@ struct ObjectScanView: View {
         case .capture:
             captureButtons
         case .ready:
-            Button {
+            PrimaryButton(title: "Save Model", symbol: "square.and.arrow.down") {
                 guard let result = scanner.takeResult() else { return }
                 onComplete(result)
                 dismiss()
-            } label: {
-                Label("Save Model", systemImage: "square.and.arrow.down")
-                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(accent)
-            .controlSize(.large)
         case .processing:
-            Button("Pause reconstruction") { scanner.pauseProcessing(reason: "The process is paused. The photographs are preserved to continue.") }
-                .buttonStyle(.bordered)
-                .frame(maxWidth: .infinity)
+            Button("Pause") { scanner.pauseProcessing(reason: "You can resume with the same photos.") }
+                .buttonStyle(.glass).controlSize(.large)
         case .processingPaused:
-            Button(scanner.isCancelling ? "Finishing pause…" : "Continue reconstruction") { scanner.resumeProcessing() }
-                .buttonStyle(.borderedProminent)
-                .tint(accent)
-                .disabled(scanner.isCancelling)
-                .frame(maxWidth: .infinity)
+            PrimaryButton(title: scanner.isCancelling ? "Pausing…" : "Resume", symbol: "play.fill") {
+                scanner.resumeProcessing()
+            }
+            .disabled(scanner.isCancelling)
         case .failure:
             if scanner.permissionDenied {
-                Button("Open Camera Settings") {
+                PrimaryButton(title: "Open Camera Settings", symbol: "gear") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(accent)
             }
-            Button("Try again") { Task { await scanner.restart() } }
-                .buttonStyle(.bordered)
+            Button("Try Again") { Task { await scanner.restart() } }
+                .buttonStyle(.glass).controlSize(.large)
         case .unsupported, .preparing:
             EmptyView()
         }
@@ -203,49 +108,38 @@ struct ObjectScanView: View {
         if let session = scanner.captureSession {
             switch session.state {
             case .ready:
-                primaryButton("Detect object", symbol: "viewfinder") { scanner.detectObject() }
+                PrimaryButton(title: "Detect Object", symbol: "viewfinder") { scanner.detectObject() }
             case .detecting:
-                primaryButton("Start Capture", symbol: "record.circle") { scanner.startCapturing() }
+                PrimaryButton(title: "Start Capture", symbol: "record.circle") { scanner.startCapturing() }
                 Button("Reframe") { scanner.resetDetection() }
-                    .font(.subheadline)
-                    .frame(maxWidth: .infinity)
+                    .buttonStyle(.glass).controlSize(.large)
             case .capturing:
-                primaryButton("Create Model", symbol: "cube") { scanner.finishCapturing() }
+                GlassEffectContainer(spacing: 10) {
+                    HStack(spacing: 10) {
+                        captureTool(session.isPaused ? "Resume" : "Pause", symbol: session.isPaused ? "play.fill" : "pause.fill") {
+                            scanner.toggleCapturePause()
+                        }
+                        captureTool("Take Photo", symbol: "camera") { session.requestImageCapture() }
+                            .disabled(!session.canRequestImageCapture || session.isPaused)
+                        if session.userCompletedScanPass {
+                            Menu {
+                                Button("Add Another Pass", systemImage: "repeat") { scanner.beginAnotherPass() }
+                                Button("Capture the Other Side", systemImage: "arrow.triangle.2.circlepath") {
+                                    if scanner.prepareFlip() { showsFlipInstructions = true }
+                                }
+                                .disabled(session.feedback.contains(.objectNotFlippable))
+                            } label: {
+                                Image(systemName: "ellipsis").frame(width: 44, height: 44)
+                            }
+                            .buttonStyle(.glass).buttonBorderShape(.circle).tint(.white)
+                            .accessibilityLabel("More Capture Options")
+                        }
+                    }
+                }
+                PrimaryButton(title: "Create Model", symbol: "cube") { scanner.finishCapturing() }
                     .disabled(session.numberOfShotsTaken == 0)
-                HStack(spacing: 8) {
-                    Button {
-                        scanner.toggleCapturePause()
-                    } label: {
-                        Label(session.isPaused ? "Continue" : "Pause", systemImage: session.isPaused ? "play" : "pause")
-                    }
-                    Spacer(minLength: 0)
-                    Button {
-                        session.requestImageCapture()
-                    } label: {
-                        Label("Photo", systemImage: "camera")
-                    }
-                    .disabled(!session.canRequestImageCapture || session.isPaused)
-                    Spacer(minLength: 0)
-                    Button {
-                        if scanner.prepareFlip() { showsFlipInstructions = true }
-                    } label: {
-                        Label("Other Side", systemImage: "arrow.triangle.2.circlepath")
-                    }
-                    .disabled(!session.userCompletedScanPass || session.feedback.contains(.objectNotFlippable))
-                }
-                .font(.caption.weight(.semibold))
-                .buttonStyle(.bordered)
-                if session.userCompletedScanPass {
-                    Button("Add another round at different height") { scanner.beginAnotherPass() }
-                        .font(.caption)
-                        .frame(maxWidth: .infinity)
-                }
             case .initializing, .finishing:
-                HStack {
-                    Spacer()
-                    ProgressView().tint(accent)
-                    Spacer()
-                }
+                ProgressView()
             case .completed, .failed:
                 EmptyView()
             @unknown default:
@@ -254,14 +148,12 @@ struct ObjectScanView: View {
         }
     }
 
-    private func primaryButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+    private func captureTool(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: symbol)
-                .frame(maxWidth: .infinity)
+            Image(systemName: symbol).frame(width: 44, height: 44)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(accent)
-        .controlSize(.large)
+        .buttonStyle(.glass).buttonBorderShape(.circle).tint(.white)
+        .accessibilityLabel(title)
     }
 }
 
@@ -311,16 +203,16 @@ private final class ObjectScanner {
             guard let session = captureSession else { return "Object Capture" }
             if session.isPaused { return "Capture Paused" }
             switch session.state {
-            case .initializing: return "Initiating camera"
-            case .ready: return "Frame your object"
-            case .detecting: return "Adjust the box"
+            case .initializing: return "Preparing Camera"
+            case .ready: return "Frame the Object"
+            case .detecting: return "Check the Box"
             case .capturing: return session.userCompletedScanPass ? "Pass Complete" : "Move Around the Object"
-            case .finishing: return "Saving photographs"
+            case .finishing: return "Saving Photos"
             default: return "Object Capture"
             }
-        case .processing: return "Building your model"
-        case .processingPaused: return "Rebuilding in pause"
-        case .ready: return "Your object, in 3D"
+        case .processing: return "Building Model"
+        case .processingPaused: return "Processing Paused"
+        case .ready: return "Model Ready"
         case .unsupported: return "Device Unsupported"
         case .failure: return "Couldn’t Complete the Operation"
         }
@@ -328,25 +220,25 @@ private final class ObjectScanner {
 
     var instructions: String {
         switch phase {
-        case .preparing: return "Access to the camera and compatibility with local capture and reconstruction will be checked."
+        case .preparing: return ""
         case .capture:
             guard let session = captureSession else { return "Preparing for capture." }
-            if session.isPaused { return "Keep the object stable. Continue when the phone is ready and reframe it." }
+            if session.isPaused { return "Keep the object in place when you resume." }
             switch session.state {
-            case .ready: return "Choose a motionless object, with good light and visible details. Place it in the center of the camera."
-            case .detecting: return "Adjust the box to cover the entire object. Leave free space to walk around."
-            case .capturing: return "Move slowly and keep the whole object in sight. Complete several heights to capture its details."
-            case .finishing: return "Wait while you finish writing the images."
+            case .ready: return "Center a still, well-lit object."
+            case .detecting: return "Check the Box to cover the entire object. Leave free space to walk around."
+            case .capturing: return "Circle the object slowly at different heights."
+            case .finishing: return ""
             default: return "Move your iPhone gently to start tracking."
             }
-        case .processing: return "\(capturedShots) photographs are processed on this iPhone. Keep the app open; nothing is sent to the cloud."
-        case .processingPaused: return "The original photos are still on the device. You can continue rebuilding while this screen is open."
-        case .ready: return "USDZ with locally generated texture. Save the model and its original photographs in your library."
+        case .processing: return "Keep Forma open while it builds the model."
+        case .processingPaused: return "Resume to continue with the same photos."
+        case .ready: return "Save the model to measure or export it."
         case .unsupported:
             #if targetEnvironment(simulator)
-            return "The simulator has no camera or LiDAR. Open objects on a compatible iPhone or iPad to capture and rebuild."
+            return "Object capture needs a compatible iPhone or iPad."
             #else
-            return "This device does not support Apple's Object Capture flow and local reconstruction. LiDAR-compatible hardware is required."
+            return "This device does not support on-device Object Capture."
             #endif
         case .failure: return failureMessage
         }
@@ -355,13 +247,13 @@ private final class ObjectScanner {
     var captureFeedback: String? {
         guard phase == .capture, let session = captureSession else { return nil }
         let feedback = session.feedback
-        if feedback.contains(.environmentTooDark) { return "You need more lighting to continue." }
-        if feedback.contains(.environmentLowLight) { return "Add diffuse light to get sharper photos." }
-        if feedback.contains(.movingTooFast) { return "Slower: movement is reducing quality." }
-        if feedback.contains(.objectTooClose) { return "Get away from the object." }
-        if feedback.contains(.objectTooFar) { return "Come closer without trimming the object." }
-        if feedback.contains(.outOfFieldOfView) { return "Re-include the entire object in the frame." }
-        if case .limited = session.cameraTracking { return "Limited tracking. Slowly move to an area with more details." }
+        if feedback.contains(.environmentTooDark) { return "Add light to continue." }
+        if feedback.contains(.environmentLowLight) { return "Add soft, even light." }
+        if feedback.contains(.movingTooFast) { return "Move more slowly." }
+        if feedback.contains(.objectTooClose) { return "Move farther back." }
+        if feedback.contains(.objectTooFar) { return "Move closer while keeping the object in frame." }
+        if feedback.contains(.outOfFieldOfView) { return "Bring the whole object into frame." }
+        if case .limited = session.cameraTracking { return "Aim at a textured area to regain tracking." }
         if session.numberOfShotsTaken > session.maximumNumberOfInputImages {
             return "iOS will use up to \(session.maximumNumberOfInputImages) photos for this model. Additional originals will also be retained."
         }
@@ -435,7 +327,7 @@ private final class ObjectScanner {
     }
 
     func detectObject() {
-        if captureSession?.startDetecting() != true { notice = "The object was not detected. It improves the frame and tries again." }
+        if captureSession?.startDetecting() != true { notice = "Center the object and try again." }
         else { notice = nil }
     }
 

@@ -32,6 +32,9 @@ final class RGBDRecordingTests: XCTestCase {
         var highResolution = record(id: "photo", width: 16, height: 12, hasDepth: false, timestamp: 41)
         highResolution.source = "highResolution"
         highResolution.cameraToWorld[12] = 0.25
+        highResolution.exposureDuration = .nan
+        highResolution.exposureOffset = .infinity
+        highResolution.acquisitionMetrics = ["valid": 1, "unavailable": .nan]
         _ = try await recording.append(.init(image: highResolutionImage, depth: nil, confidence: nil, record: highResolution))
         try await recording.flush()
 
@@ -43,6 +46,10 @@ final class RGBDRecordingTests: XCTestCase {
         XCTAssertEqual(manifest.frames[0].intrinsics, first.intrinsics)
         XCTAssertEqual(manifest.frames[1].timestamp, 41)
         XCTAssertEqual(manifest.frames[1].cameraToWorld[12], 0.25)
+        XCTAssertNil(manifest.frames[1].exposureDuration)
+        XCTAssertNil(manifest.frames[1].exposureOffset)
+        XCTAssertNil(manifest.frames[1].acquisitionMetrics?["unavailable"])
+        XCTAssertEqual(manifest.frames[1].acquisitionMetrics?["valid"], 1)
         XCTAssertEqual(manifest.captureMetrics?["committedFrames"], 2)
         XCTAssertEqual(manifest.captureMetrics?["committedDepthFrames"], 1)
         XCTAssertEqual(manifest.captureMetrics?["committedHighResolutionFrames"], 1)
@@ -219,6 +226,18 @@ final class RGBDRecordingTests: XCTestCase {
         XCTAssertEqual(manifest.frames.map(\.id), ["valid"])
         XCTAssertTrue(FileManager.default.fileExists(atPath: recording.directory.appendingPathComponent(good.rgbFile).path))
         let retry = record(id: "retry", width: 4, height: 4, hasDepth: false, timestamp: 3)
+        let occupied = recording.directory.appendingPathComponent("metadata/retry.json")
+        let sentinel = Data("Existing metadata".utf8)
+        try sentinel.write(to: occupied)
+        do {
+            _ = try await recording.append(.init(image: image, depth: nil, confidence: nil, record: retry))
+            XCTFail("An occupied metadata path must reject the new frame")
+        } catch {
+            XCTAssertEqual((error as? CocoaError)?.code, .fileWriteFileExists)
+        }
+        XCTAssertEqual(try Data(contentsOf: occupied), sentinel)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: recording.directory.appendingPathComponent(retry.rgbFile).path))
+        try FileManager.default.removeItem(at: occupied)
         _ = try await recording.append(.init(image: image, depth: nil, confidence: nil, record: retry))
         try await recording.flush()
         XCTAssertEqual(try RGBDDatasetManifest.load(from: recording.directory).frames.map(\.id), ["valid", "retry"])
