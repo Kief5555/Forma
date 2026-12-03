@@ -51,7 +51,7 @@ flowchart LR
     C --> D
 ```
 
-1. **Capture** — LiDAR mode for spaces (initial mesh + posed photos), Object Capture for items, RoomPlan for floor plans.
+1. **Capture** — LiDAR and Object modes save quiet camera frames by default. Use Object for items, Space for larger scenes, and RoomPlan for floor plans. Capture Settings offers opt-in still photos with a shutter.
 2. **Process** — the engine optimizes photos and fuses geometry conservatively. Optional planar denoising only touches regions that pass strict checks, preserving edges. No fake detail is added by subdivision.
 3. **Explore** — rotate, zoom, switch between texture and geometry, inspect estimated measurements.
 4. **Export** — open the share button on a saved scan, choose a format, and share or save the file.
@@ -67,6 +67,8 @@ flowchart LR
 | Move a Gaussian model or its sources | Share the saved **Gaussian PLY**, **SPLAT**, or **SPZ** when present. The **RGB-D Sources ZIP** includes saved photos, depth, and calibration. |
 
 Exports are prepared on demand. Forma keeps the original scan and its source files in the library.
+
+[Capture workflows and Gaussian renderer benchmark](docs/polycam-capture-and-splat-research.md)
 
 ## Install
 

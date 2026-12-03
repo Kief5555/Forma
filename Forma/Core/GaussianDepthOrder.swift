@@ -6,23 +6,38 @@ import simd
 enum GaussianDepthOrder {
     static func workingBytes(pointCount: Int, includeGPUOrder: Bool = false) throws -> Int {
         let arrays = try GaussianMemoryGuard.bytes(pointCount, stride: includeGPUOrder ? 16 : 12)
-        return try GaussianMemoryGuard.sum(arrays,256 * MemoryLayout<Int>.stride)
+        return try GaussianMemoryGuard.sum(arrays,4 * 256 * MemoryLayout<Int>.stride)
     }
 
     static func sortedIndices(points: [GaussianPoint], direction: SIMD3<Float>,
                               checkCancellation: () throws -> Void = {}) throws -> [UInt32] {
+        try sortedIndices(count: points.count, direction: direction, checkCancellation: checkCancellation) {
+            points[$0].positionOpacity
+        }
+    }
+
+    static func sortedIndices(positions: [SIMD4<Float>], direction: SIMD3<Float>,
+                              checkCancellation: () throws -> Void = {}) throws -> [UInt32] {
+        try sortedIndices(count: positions.count, direction: direction, checkCancellation: checkCancellation) {
+            positions[$0]
+        }
+    }
+
+    private static func sortedIndices(count: Int, direction: SIMD3<Float>,
+                                      checkCancellation: () throws -> Void,
+                                      position: (Int) -> SIMD4<Float>) throws -> [UInt32] {
         try checkCancellation()
-        guard points.count <= Int(UInt32.max), direction.x.isFinite, direction.y.isFinite, direction.z.isFinite else {
+        guard count <= Int(UInt32.max), direction.x.isFinite, direction.y.isFinite, direction.z.isFinite else {
             throw RGBDDatasetError.invalid("The depth order exceeds the numerical accuracy of the viewfinder.")
         }
-        if points.isEmpty { return [] }
-        try GaussianMemoryGuard.require(try workingBytes(pointCount: points.count), phase: "sort all Gaussians without reducing the model")
-        let count = points.count
+        guard count > 0 else { return [] }
+        try GaussianMemoryGuard.require(try workingBytes(pointCount: count), phase: "sort the Gaussians by depth")
         var keys: [UInt32] = [], source: [UInt32] = []
+        var histograms = [Int](repeating: 0, count: 4 * 256)
         keys.reserveCapacity(count); source.reserveCapacity(count)
         for index in 0..<count {
             if index.isMultiple(of: 4096) { try checkCancellation() }
-            let p = points[index].positionOpacity
+            let p = position(index)
             // Translation adds the same constant to every depth. Excluding that
             // constant makes zoom reuse exact and avoids unnecessary rounding ties.
             let depth = simd_dot(direction,SIMD3(p.x,p.y,p.z))
@@ -31,33 +46,33 @@ enum GaussianDepthOrder {
             }
             let bits = depth.bitPattern
             let key = depth == 0 ? UInt32(0x80000000) : bits ^ (bits & 0x80000000 == 0 ? 0x80000000 : 0xffffffff)
-            keys.append(key); source.append(UInt32(index))
+            keys.append(key)
+            source.append(UInt32(index))
+            histograms[Int(key & 255)] += 1
+            histograms[256 + Int((key >> 8) & 255)] += 1
+            histograms[512 + Int((key >> 16) & 255)] += 1
+            histograms[768 + Int(key >> 24)] += 1
         }
-        var destination = [UInt32](repeating: 0,count: count)
-        var offsets = [Int](repeating: 0,count: 256)
+        var destination = [UInt32](repeating: 0, count: count)
         try keys.withUnsafeBufferPointer { keyBuffer in
-            for shift in stride(from: 0,to: 32,by: 8) {
+            for pass in 0..<4 {
                 try checkCancellation()
-                for bucket in 0..<256 { offsets[bucket] = 0 }
+                let first = pass * 256
+                let shift = pass * 8
+                var next = 0
+                for bucket in first..<(first + 256) {
+                    let amount = histograms[bucket]
+                    histograms[bucket] = next
+                    next += amount
+                }
                 try source.withUnsafeBufferPointer { input in
-                    for index in 0..<count {
-                        if index.isMultiple(of: 4096) { try checkCancellation() }
-                        let bucket = Int((keyBuffer[Int(input[index])] >> shift) & 255)
-                        offsets[bucket] += 1
-                    }
-                    var next = 0
-                    for bucket in 0..<256 {
-                        let amount = offsets[bucket]
-                        offsets[bucket] = next
-                        next += amount
-                    }
                     try destination.withUnsafeMutableBufferPointer { output in
                         for index in 0..<count {
                             if index.isMultiple(of: 4096) { try checkCancellation() }
                             let point = input[index]
-                            let bucket = Int((keyBuffer[Int(point)] >> shift) & 255)
-                            output[offsets[bucket]] = point
-                            offsets[bucket] += 1
+                            let bucket = first + Int((keyBuffer[Int(point)] >> shift) & 255)
+                            output[histograms[bucket]] = point
+                            histograms[bucket] += 1
                         }
                     }
                 }

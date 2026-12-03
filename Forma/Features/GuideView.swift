@@ -11,9 +11,9 @@ struct GuideView: View {
                     .foregroundStyle(FormaStyle.cream)
                     .accessibilityAddTraits(.isHeader)
                 VStack(alignment: .leading, spacing: 0) {
-                    tip("Spaces", detail: "Move slowly and capture each surface from several angles. Maximum Quality uses 4K where available and adds high-resolution stills. Forma leaves surfaces without a usable photo neutral.", symbol: "viewfinder")
+                    tip("Spaces", detail: "Move slowly and cover each surface from several angles. Maximum Image Quality uses the best available camera frames. You can enable still photos with a shutter in Capture Settings.", symbol: "viewfinder")
                     Divider()
-                    tip("Objects", detail: "Use soft, even lighting and walk around a still object at several heights. A textured background helps keep tracking steady. Avoid glass, mirrors, and glossy surfaces.", symbol: "cube.transparent")
+                    tip("Objects", detail: "Circle a still object at several heights in soft light. Forma saves camera frames silently. Turn off automatic capture in Capture Settings to select frames yourself.", symbol: "cube.transparent")
                     Button("Measure a Lid or Part", systemImage: "ruler") { showingLidGuide = true }
                         .padding(.bottom, 16)
                     Divider()

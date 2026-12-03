@@ -2,7 +2,14 @@ import SwiftUI
 import ARKit
 import SceneKit
 import AVFoundation
+import RealityKit
 import simd
+
+struct ObjectFrameCapture {
+    let dataset: URL
+    let frameCount: Int
+    let duration: TimeInterval
+}
 
 /// Camera ownership and a CPU execution grant are separate from human intent.
 /// Temporary system interruptions never manufacture a manual pause or undo one.
@@ -44,41 +51,64 @@ struct LiDARExecutionState: Equatable, Sendable {
 
 /// Live, local ARKit reconstruction. The camera only runs while this screen is active.
 struct LiDARCaptureView: View {
-    let onComplete: (CaptureResult) -> Void
-    var offloadProcessing = false
+    private enum Output {
+        case space((CaptureResult) -> Void)
+        case object((ObjectFrameCapture) -> Void, guidedPhotos: () -> Void)
+    }
+    private let output: Output
+    private let offloadProcessing: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var textSize
-    @StateObject private var capture = LiDARCaptureController()
+    @StateObject private var capture: LiDARCaptureController
     @State private var confirmingDiscard = false
     @State private var showingSettings = false
+    @State private var confirmingGuidedPhotos = false
+
+    init(onComplete: @escaping (CaptureResult) -> Void, offloadProcessing: Bool = false) {
+        output = .space(onComplete)
+        self.offloadProcessing = offloadProcessing
+        _capture = StateObject(wrappedValue: LiDARCaptureController(objectFrames: false))
+    }
+
+    init(onObjectFrames: @escaping (ObjectFrameCapture) -> Void, onGuidedPhotos: @escaping () -> Void) {
+        output = .object(onObjectFrames, guidedPhotos: onGuidedPhotos)
+        self.offloadProcessing = false
+        _capture = StateObject(wrappedValue: LiDARCaptureController(objectFrames: true))
+    }
 
     var body: some View {
-        CaptureCanvas(title: "Space", close: requestClose) {
+        CaptureCanvas(title: capture.objectFrames ? "Object" : "Space", close: requestClose) {
             if capture.isSupported { LiDARCameraPreview(controller: capture) }
         } tools: {
             if capture.isSupported && !capture.cameraDenied {
-                if capture.isRunning {
+                if capture.isRunning && (!capture.objectFrames || capture.objectCaptureStarted) {
                     Button {
-                        capture.captureHighResolutionPhoto(manual: true)
+                        capture.takePhoto()
                     } label: {
                         Image(systemName: "camera").frame(width: 44, height: 44)
                     }
                     .buttonStyle(.glass).buttonBorderShape(.circle).tint(.white)
                     .disabled(capture.isWritingKeyframe)
-                    .accessibilityLabel(capture.highResolutionNeedsRetry ? "Retry High-Resolution Photo" : "Take High-Resolution Photo")
+                    .accessibilityLabel(capture.photoButtonTitle)
                 }
                 CaptureSettingsButton { showingSettings = true }
             }
         } controls: {
             if !capture.isSupported {
-                CapturePrompt(title: "LiDAR Unavailable", guidance: "Space scanning requires LiDAR.")
+                if capture.objectFrames {
+                    CapturePrompt(title: "Device Unsupported", guidance: "Object scanning needs camera tracking and on-device photogrammetry.")
+                } else {
+                    CapturePrompt(title: "LiDAR Unavailable", guidance: "Space scanning requires LiDAR.")
+                }
             } else {
                 CapturePrompt(title: status, guidance: capture.recordingNotice ?? capture.thermalWarning ?? capture.guidance)
                 if capture.cameraDenied {
                     PrimaryButton(title: "Open Camera Settings", symbol: "gear") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                     }
+                } else if capture.isSaving && capture.objectFrames {
+                    ProgressView().tint(FormaStyle.accent)
                 } else if capture.isSaving {
                     if !capture.processingState.isPauseActive {
                         ProgressView(value: capture.processingProgress).tint(FormaStyle.accent)
@@ -95,6 +125,9 @@ struct LiDARCaptureView: View {
                     Button("Cancel Processing and Keep Scan") { capture.cancelProcessing() }
                         .font(.footnote)
                         .accessibilityIdentifier("cancelLiDARProcessing")
+                } else if capture.objectFrames && !capture.objectCaptureStarted {
+                    PrimaryButton(title: "Start Capture", symbol: "record.circle") { capture.startObjectCapture() }
+                        .disabled(!capture.isRunning)
                 } else {
                     captureActions
                 }
@@ -132,30 +165,55 @@ struct LiDARCaptureView: View {
             .buttonStyle(.glass).controlSize(.large).tint(.white)
             .disabled(!capture.canResume && !capture.isRunning)
 
-            PrimaryButton(title: "Finish Scan", symbol: "checkmark") {
-                capture.finish { result in onComplete(result); dismiss() }
+            PrimaryButton(title: capture.objectFrames ? "Create Model" : "Finish Scan", symbol: "checkmark") {
+                switch output {
+                case .space(let onComplete):
+                    capture.finish { result in onComplete(result); dismiss() }
+                case .object(let onFrames, _):
+                    capture.finishObjectFrames(onComplete: onFrames)
+                }
             }
-            .disabled(capture.faceCount == 0 || capture.isRequestingHighResolution)
+            .disabled(!capture.canFinish)
         }
     }
 
     private var settings: some View {
         CaptureSettingsSheet {
-            Section("Camera") {
+            Section {
                 Toggle("Maximum Image Quality", isOn: Binding(get: { capture.maximumQuality }, set: { capture.setMaximumQuality($0) }))
                     .disabled(capture.isSaving || capture.isWritingKeyframe)
-                LiDARQualityControls(settings: $capture.qualitySettings, captureSettingsLocked: capture.captureSettingsLocked)
-                    .disabled(capture.isSaving)
-                    .onChange(of: capture.qualitySettings.nativePlaneAssistance) { _, _ in capture.applyPlaneAssistance() }
+                switch output {
+                case .space:
+                    Toggle("High-Resolution Stills With Shutter",
+                           isOn: Binding(get: { capture.allowStillPhotos }, set: { capture.setStillPhotos($0) }))
+                        .disabled(capture.isSaving || capture.isWritingKeyframe)
+                    LiDARQualityControls(settings: $capture.qualitySettings, captureSettingsLocked: capture.captureSettingsLocked)
+                        .disabled(capture.isSaving)
+                        .onChange(of: capture.qualitySettings.nativePlaneAssistance) { _, _ in capture.applyPlaneAssistance() }
+                case .object:
+                    Toggle("Automatically Save Camera Frames", isOn: $capture.automaticFrames)
+                    if ObjectCaptureSession.isSupported {
+                        Button("Switch to Guided Photos With Shutter") {
+                            if capture.hasCapturedData { confirmingGuidedPhotos = true }
+                            else { switchToGuidedPhotos() }
+                        }
+                    }
+                }
+            } header: {
+                Text("Camera")
+            } footer: {
+                Text("Camera frames save without a shutter sound.")
             }
             Section("Capture Details") {
                 LabeledContent("Processing", value: offloadProcessing ? "Mac" : "This Device")
                 LabeledContent("Elapsed", value: capture.elapsed.formatted(.number.precision(.fractionLength(0))) + " s")
-                LabeledContent("Vertices", value: capture.vertexCount.formatted())
-                LabeledContent("Triangles", value: capture.faceCount.formatted())
+                if !capture.objectFrames {
+                    LabeledContent("Vertices", value: capture.vertexCount.formatted())
+                    LabeledContent("Triangles", value: capture.faceCount.formatted())
+                    LabeledContent("High-Resolution Stills", value: capture.savedHighResolutionPhotos.formatted())
+                }
                 LabeledContent("Photos", value: capture.savedPhotos.formatted())
                 LabeledContent("Depth Frames", value: capture.savedDepthFrames.formatted())
-                LabeledContent("High-Resolution Photos", value: capture.savedHighResolutionPhotos.formatted())
                 if !capture.lastSavedResolution.isEmpty { LabeledContent("Last Photo", value: capture.lastSavedResolution) }
                 Text(capture.cameraResolution)
                 if let depthQuality = capture.depthQuality { Text(depthQuality) }
@@ -168,6 +226,19 @@ struct LiDARCaptureView: View {
                 if let detail = capture.frameErrorDetail { Text(detail).font(.footnote).foregroundStyle(.secondary) }
             }
         }
+        .confirmationDialog("Switch to Guided Photos?", isPresented: $confirmingGuidedPhotos) {
+            Button("Discard Frames and Switch", role: .destructive) { switchToGuidedPhotos() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Switching clears this scan’s camera frames and enables the system shutter.")
+        }
+    }
+
+    private func switchToGuidedPhotos() {
+        guard case .object(_, let guidedPhotos) = output else { return }
+        showingSettings = false
+        capture.discard()
+        guidedPhotos()
     }
 
     private func requestClose() {
@@ -313,6 +384,9 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
     @Published var depthQuality: String?
     @Published var thermalWarning: String?
     @Published var maximumQuality = true
+    @Published private(set) var allowStillPhotos = false
+    @Published var automaticFrames = true
+    @Published private(set) var objectCaptureStarted = false
     @Published var qualitySettings = LiDARQualitySettings()
     @Published var cameraResolution = "Pending resolution of the sensor"
     @Published var lastSavedResolution = ""
@@ -333,7 +407,12 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
     @Published var sensorFormatFPS = 0
     @Published var sensorPacingNotice = "Preview and frame selection can run at up to 5 fps."
 
-    let isSupported = ARWorldTrackingConfiguration.isSupported && ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh)
+    let objectFrames: Bool
+    var isSupported: Bool {
+        ARWorldTrackingConfiguration.isSupported && (objectFrames
+            ? PhotogrammetrySession.isSupported
+            : ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh))
+    }
     private let session = ARSession()
     private let meshRenderer = LiDARMeshRenderer()
     private weak var preview: ARSCNView?
@@ -343,6 +422,7 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
     private var isClosed = false
     private var lastSample: TimeInterval = 0
     private var accumulated: TimeInterval = 0
+    private var objectCaptureStart: TimeInterval = 0
     private var runningSince: TimeInterval?
     private var thermalObserver: NSObjectProtocol?
     private var meshTask: Task<MeshSnapshot, Error>?
@@ -380,9 +460,18 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
     var processingWaitingForForeground: Bool { executionState.processingWaitsForForeground && !executionState.processingManuallyPaused }
 
     var canResume: Bool { permissionGranted && !isClosed && !isSaving && finalizedMesh == nil }
+    var canFinish: Bool {
+        !isSaving && !isRequestingHighResolution && (objectFrames ? objectCaptureStarted && savedPhotos >= 2 : faceCount > 0)
+    }
+    var photoButtonTitle: String {
+        guard allowStillPhotos && !objectFrames else { return "Save Camera Frame" }
+        return highResolutionNeedsRetry ? "Retry High-Resolution Photo" : "Take High-Resolution Photo"
+    }
 
-    override init() {
+    init(objectFrames: Bool) {
+        self.objectFrames = objectFrames
         super.init()
+        if objectFrames { guidance = "Circle the object slowly and capture overlapping views." }
         executionState.setForeground(UIApplication.shared.applicationState != .background)
         lifecycleObservers = [
             NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -490,6 +579,12 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
         resumeCameraIfAllowed()
     }
 
+    func startObjectCapture() {
+        guard objectFrames, isRunning, !objectCaptureStarted else { return }
+        objectCaptureStarted = true
+        objectCaptureStart = elapsed
+    }
+
     private func resumeCameraIfAllowed() {
         guard canResume, !isRunning, executionState.shouldRunCamera,
               UIApplication.shared.applicationState == .active else { return }
@@ -500,8 +595,10 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
         recordingFailed = false
         recordingNotice = nil
         let config = ARWorldTrackingConfiguration()
-        config.sceneReconstruction = .mesh
-        config.planeDetection = qualitySettings.nativePlaneAssistance ? [.horizontal, .vertical] : []
+        if !objectFrames {
+            config.sceneReconstruction = .mesh
+            config.planeDetection = qualitySettings.nativePlaneAssistance ? [.horizontal, .vertical] : []
+        }
         config.environmentTexturing = .none
         let formats = ARWorldTrackingConfiguration.supportedVideoFormats
         let candidates = formats.map { CapturePacingPolicy.Format(framesPerSecond: $0.framesPerSecond,
@@ -523,9 +620,9 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
         runningSince = ProcessInfo.processInfo.systemUptime
         arWindowStarted = nil
         lastKeyframeEvaluationTimestamp = nil
-        status = "Looking for surfaces"
+        status = objectFrames ? "Finding the Object" : "Looking for Surfaces"
 
-        guidance = "Move slowly and aim at textured surfaces."
+        guidance = objectFrames ? "Circle the object slowly and capture overlapping views." : "Move slowly and aim at textured surfaces."
     }
 
     func setMaximumQuality(_ enabled: Bool) {
@@ -534,6 +631,13 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
         highResolutionNeedsRetry = false
         recordingNotice = nil
         if isRunning { pause(reason: "Updating Camera"); resume() }
+    }
+
+    func setStillPhotos(_ enabled: Bool) {
+        guard !objectFrames, !isSaving, !isWritingKeyframe else { return }
+        allowStillPhotos = enabled
+        highResolutionNeedsRetry = false
+        recordingNotice = nil
     }
 
     func applyPlaneAssistance() {
@@ -703,6 +807,38 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
         }
     }
 
+    func finishObjectFrames(onComplete: @escaping @MainActor (ObjectFrameCapture) -> Void) {
+        guard objectFrames, canFinish, !isClosed, let recording else { return }
+        executionState.beginProcessing()
+        pauseCameraSession(reason: "Preparing Frames")
+        isSaving = true
+        status = "Preparing Frames"
+        guidance = "Saving the camera frames for the 3D model."
+        processingTask = Task { [weak self] in
+            guard let self else { return }
+            if let keyframeTask { await keyframeTask.value }
+            do {
+                try Task.checkCancellation()
+                updateCaptureMetrics()
+                try await recording.flush()
+                try Task.checkCancellation()
+                guard !isClosed else { return }
+                let source = ObjectFrameCapture(dataset: recording.directory, frameCount: recording.frameCount,
+                                                duration: max(0, accumulated - objectCaptureStart))
+                isSaving = false
+                processingTask = nil
+                stop()
+                onComplete(source)
+            } catch {
+                guard !isClosed else { return }
+                isSaving = false
+                processingTask = nil
+                status = "Couldn’t Save Frames"
+                guidance = error.localizedDescription
+            }
+        }
+    }
+
     func toggleProcessingPause() {
         if executionState.processingManuallyPaused { resumeProcessingByUser() }
         else { pauseProcessing() }
@@ -796,8 +932,16 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
         elapsed = accumulated + (runningSince.map { ProcessInfo.processInfo.systemUptime - $0 } ?? 0)
         switch frame.camera.trackingState {
         case .normal:
-            status = "Scanning"
-            guidance = "Move slowly and fill gaps in the mesh."
+            if !objectFrames {
+                status = "Scanning"
+                guidance = "Move slowly and fill gaps in the mesh."
+            } else if objectCaptureStarted {
+                status = "\(savedPhotos) frames"
+                guidance = automaticFrames ? "Circle the object at different heights." : "Tap the camera to save overlapping views."
+            } else {
+                status = "Frame the Object"
+                guidance = "Keep the whole object in view."
+            }
         case .notAvailable:
             status = "Tracking Lost"
             guidance = "Hold still until tracking returns."
@@ -816,7 +960,8 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
     }
 
     private func selectKeyframe(from frame: ARFrame) {
-        guard !isSaving, !isClosed, !isWritingKeyframe, !recordingFailed, recording != nil,
+        guard automaticFrames, !objectFrames || objectCaptureStarted,
+              !isSaving, !isClosed, !isWritingKeyframe, !recordingFailed, recording != nil,
               case .normal = frame.camera.trackingState else { return }
         guard CapturePacingPolicy.hasElapsed(CapturePacingPolicy.automaticKeyframeEvaluationInterval,
                                             since: lastKeyframeEvaluationTimestamp, at: frame.timestamp) else { return }
@@ -824,7 +969,7 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
         let pose = frame.camera.transform
         // The interval prevents overlapping photo requests and allows the sensor/encoder to settle.
         // There is no photo-count or scan-duration limit.
-        if maximumQuality, !highResolutionNeedsRetry, hasStreamSinceHighResolution,
+        if allowStillPhotos, !objectFrames, maximumQuality, !highResolutionNeedsRetry, hasStreamSinceHighResolution,
            frame.timestamp - lastHighResolutionTimestamp >= 3,
            Self.hasMoved(from: lastHighResolutionPose, to: pose, translation: 0.15, angle: 0.15),
            frame.camera.exposureDuration <= 1.0 / 15.0,
@@ -835,10 +980,32 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
         // Match the actual encoder's sustainable cadence, preserving spatial overlap while keeping one writer.
         let writeMean = recording?.streamMeanCommitSeconds ?? 0
         let interval = CapturePacingPolicy.savedStreamInterval(meanCommitSeconds: writeMean)
+        let translation: Float = objectFrames ? 0.035 : qualitySettings.translationBetweenPhotos
+        let angle: Float = objectFrames ? .pi / 36 : qualitySettings.angleBetweenPhotos
         guard CapturePacingPolicy.hasElapsed(interval, since: lastStreamTimestamp, at: frame.timestamp),
-              Self.hasMoved(from: lastStreamPose, to: pose, translation: qualitySettings.translationBetweenPhotos,
-                            angle: qualitySettings.angleBetweenPhotos) else { return }
-        let input = RGBDRecordingFrame(frame: frame, source: "streamRGBD")
+              Self.hasMoved(from: lastStreamPose, to: pose, translation: translation, angle: angle) else { return }
+        saveStreamFrame(frame)
+    }
+
+    func takePhoto() {
+        if allowStillPhotos && !objectFrames {
+            captureHighResolutionPhoto(manual: true)
+            return
+        }
+        guard !objectFrames || objectCaptureStarted, isRunning, !isSaving, !isClosed, !isWritingKeyframe, !recordingFailed,
+              let frame = session.currentFrame, case .normal = frame.camera.trackingState,
+              lastStreamTimestamp.map({ frame.timestamp > $0 }) ?? true else { return }
+        saveStreamFrame(frame)
+    }
+
+    private func saveStreamFrame(_ frame: ARFrame) {
+        var input = RGBDRecordingFrame(frame: frame, source: "streamRGBD")
+        if objectFrames {
+            // Apple’s sequential input uses filename order. Keep it aligned
+            // with the actual camera pass while retaining each unique frame ID.
+            let prefix = String(format: "%08d", savedPhotos)
+            input.record.rgbFile = "images/\(prefix)-\(input.record.id).jpg"
+        }
         isWritingKeyframe = true
         keyframeTask = Task { [weak self] in
             guard let self, let recording = self.recording else { return }
@@ -859,8 +1026,8 @@ private final class LiDARCaptureController: NSObject, ObservableObject, @preconc
         }
     }
 
-    func captureHighResolutionPhoto(manual: Bool) {
-        guard isRunning, !isSaving, !isClosed, !isWritingKeyframe, !recordingFailed,
+    private func captureHighResolutionPhoto(manual: Bool) {
+        guard allowStillPhotos, !objectFrames, isRunning, !isSaving, !isClosed, !isWritingKeyframe, !recordingFailed,
               manual || !highResolutionNeedsRetry,
               let current = session.currentFrame, case .normal = current.camera.trackingState else { return }
         lastHighResolutionTimestamp = current.timestamp

@@ -51,6 +51,14 @@ final class GaussianRenderingTests: XCTestCase {
         }
     }
 
+    func testMetalKeepsASplatCrossingTheViewportEdge() throws {
+        let edge = GaussianPoint(positionOpacity: SIMD4(1.22,0.05,-2,0.8),
+            scale: SIMD4(0.14,0.09,0.05,0), rotation: SIMD4(0,0,0,1), color: SIMD4(1,0,0,1))
+        let direction = SIMD4<Float>(0, 0, 0.5, sqrt(0.75))
+        let pixels = try render(rotation: direction, degree: 3, offscreen: edge)
+        XCTAssertGreaterThan(pixels[(32 * 64 + 63) * 4], 0, "A Gaussian crossing the viewport edge must still blend into the render.")
+    }
+
     private func render(rotation: SIMD4<Float>, scale: SIMD3<Float> = SIMD3(0.2,0.04,0.01),
                         coefficients: [SIMD4<Float>]? = nil, degree: Float = 0,
                         eye: SIMD3<Float> = .zero, offscreen: GaussianPoint? = nil) throws -> [UInt8] {
@@ -92,11 +100,11 @@ final class GaussianRenderingTests: XCTestCase {
         let command = try XCTUnwrap(queue.makeCommandBuffer())
         let encoder = try XCTUnwrap(command.makeRenderCommandEncoder(descriptor:pass))
         encoder.setRenderPipelineState(pipeline)
-        points.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!,length:$0.count,index:0) }
-        indices.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!,length:$0.count,index:1) }
+        points.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 0) }
+        indices.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 1) }
+        sh.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 3) }
         encoder.setVertexBytes(&camera,length:MemoryLayout<Camera>.stride,index:2)
-        sh.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!,length:$0.count,index:3) }
-        encoder.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:6,instanceCount:points.count)
+        encoder.drawPrimitives(type:.triangleStrip,vertexStart:0,vertexCount:4,instanceCount:points.count)
         encoder.endEncoding(); command.commit(); command.waitUntilCompleted()
         XCTAssertEqual(command.status,.completed,command.error?.localizedDescription ?? "GPU error")
         var pixels = [UInt8](repeating:0,count:64*64*4)

@@ -4,10 +4,25 @@ import AVFoundation
 import Observation
 import UIKit
 
+struct ObjectCaptureFlow: View {
+    let onComplete: (CaptureResult) -> Void
+    @State private var frames: ObjectFrameCapture?
+    @State private var guidedPhotos = false
+
+    var body: some View {
+        if frames != nil || guidedPhotos {
+            ObjectScanView(onComplete: onComplete, frameCapture: frames)
+        } else {
+            LiDARCaptureView(onObjectFrames: { frames = $0 }, onGuidedPhotos: { guidedPhotos = true })
+        }
+    }
+}
+
 /// Object Capture acquires the photographs; PhotogrammetrySession reconstructs them on this device.
 @MainActor
 struct ObjectScanView: View {
     var onComplete: (CaptureResult) -> Void
+    var frameCapture: ObjectFrameCapture? = nil
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -40,7 +55,7 @@ struct ObjectScanView: View {
             actionButtons
         }
         .tint(FormaStyle.accent)
-        .task { await scanner.start() }
+        .task { await scanner.start(frameCapture: frameCapture) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { scanner.enteredBackground() }
             if phase == .active { scanner.becameActive() }
@@ -96,7 +111,7 @@ struct ObjectScanView: View {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
             }
-            Button("Try Again") { Task { await scanner.restart() } }
+            Button("Try Again") { Task { await scanner.restart(frameCapture: frameCapture) } }
                 .buttonStyle(.glass).controlSize(.large)
         case .unsupported, .preparing:
             EmptyView()
@@ -177,6 +192,7 @@ private final class ObjectScanner {
     private var modelGeometryCounts: ModelGeometryCounts?
 
     @ObservationIgnored private var workspace: URL?
+    @ObservationIgnored private var videoSource: ObjectFrameCapture?
     @ObservationIgnored private var imagesDirectory: URL?
     @ObservationIgnored private var checkpointDirectory: URL?
     @ObservationIgnored private var reconstructedURL: URL?
@@ -260,11 +276,27 @@ private final class ObjectScanner {
         return nil
     }
 
-    func start() async {
+    func start(frameCapture: ObjectFrameCapture?) async {
         guard !started, !stopped else { return }
         started = true
-        guard ObjectCaptureSession.isSupported, PhotogrammetrySession.isSupported else {
+        videoSource = frameCapture
+        if let frameCapture { workspace = frameCapture.dataset.deletingLastPathComponent() }
+        guard PhotogrammetrySession.isSupported, frameCapture != nil || ObjectCaptureSession.isSupported else {
             phase = .unsupported
+            return
+        }
+        if let frameCapture {
+            do {
+                let directory = frameCapture.dataset.deletingLastPathComponent()
+                let checkpoints = directory.appendingPathComponent("Checkpoints", isDirectory: true)
+                try FileManager.default.createDirectory(at: checkpoints, withIntermediateDirectories: true)
+                imagesDirectory = frameCapture.dataset.appendingPathComponent("images", isDirectory: true)
+                checkpointDirectory = checkpoints
+                capturedShots = frameCapture.frameCount
+                beginProcessing()
+            } catch {
+                fail("Couldn’t prepare the saved frames: \(error.localizedDescription)")
+            }
             return
         }
 
@@ -585,12 +617,14 @@ private final class ObjectScanner {
         return CaptureResult(
             mesh: nil,
             modelURL: url,
-            auxiliaryURLs: imagesDirectory.map { [$0] } ?? [],
+            auxiliaryURLs: videoSource == nil ? imagesDirectory.map { [$0] } ?? [] : [],
             mode: .object,
-            duration: Date().timeIntervalSince(startedAt),
-            note: "Local Photogrammetry · \(capturedShots) photos · detail Reduced (only native level on iPhone), \(effectiveQualityOptions.summary) · USDZ with texture. Detail does not certify precision. \(notice ?? "")",
+            duration: videoSource?.duration ?? Date().timeIntervalSince(startedAt),
+            note: "On-device photogrammetry · \(capturedShots) \(videoSource == nil ? "photos" : "camera frames") · \(effectiveQualityOptions.summary). \(notice ?? "")",
             cleanupDirectory: workspace,
+            captureDatasetURL: videoSource?.dataset,
             statistics: effectiveQualityOptions.statistics.merging([
+                "photogrammetryUsedVideoFrames": videoSource == nil ? 0 : 1,
                 "photogrammetryDetailLevel": Double(PhotogrammetrySession.Request.Detail.reduced.rawValue),
                 "photogrammetryCapturedPhotos": Double(capturedShots),
                 "appleSkippedPhotos": Double(skippedShots),
@@ -617,7 +651,13 @@ private final class ObjectScanner {
         isCancelling = false
     }
 
-    func restart() async {
+    func restart(frameCapture: ObjectFrameCapture?) async {
+        if frameCapture != nil {
+            started = false
+            phase = .preparing
+            await start(frameCapture: frameCapture)
+            return
+        }
         stop()
         stopped = false
         started = false
@@ -632,7 +672,7 @@ private final class ObjectScanner {
         skippedShots = 0
         notice = nil
         phase = .preparing
-        await start()
+        await start(frameCapture: nil)
     }
 
     func stop() {

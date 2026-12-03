@@ -73,7 +73,7 @@ struct LibraryView: View {
             Group {
                 switch mode {
                 case .lidar: LiDARCaptureView(onComplete: save, offloadProcessing: hybridDestination != nil)
-                case .object: ObjectScanView(onComplete: save)
+                case .object: ObjectCaptureFlow(onComplete: save)
                 case .room: RoomScanView(onComplete: save)
                 }
             }.preferredColorScheme(.dark)

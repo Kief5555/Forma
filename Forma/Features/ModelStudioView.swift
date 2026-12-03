@@ -21,6 +21,7 @@ struct ModelStudioView: View {
     @State private var area: Float?
     @State private var measurementUnit: ModelMeasurement.Unit
     @State private var calibrating = false
+    @State private var showingOriginalPhotos = false
     @State private var actualLength = ""
     @AppStorage private var measurementScale: Double
     @State private var showPerformance = false
@@ -68,6 +69,9 @@ struct ModelStudioView: View {
         .preferredColorScheme(.dark)
         .statusBarHidden(false)
         .sheet(isPresented: $calibrating) { calibrationSheet }
+        .sheet(isPresented: $showingOriginalPhotos) {
+            if let captureDatasetURL { CapturePhotoBrowser(directory: captureDatasetURL) }
+        }
     }
 
     private var framedRenderer: some View {
@@ -89,6 +93,13 @@ struct ModelStudioView: View {
                     .foregroundStyle(FormaStyle.muted)
             }
             Spacer(minLength: 4)
+            if captureDatasetURL != nil {
+                Button { showingOriginalPhotos = true } label: {
+                    Image(systemName: "photo.on.rectangle").frame(width: 44, height: 44)
+                }
+                .buttonStyle(.glass).buttonBorderShape(.circle)
+                .accessibilityLabel("Original Photos")
+            }
             Button { dismiss() } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 16, weight: .semibold))
